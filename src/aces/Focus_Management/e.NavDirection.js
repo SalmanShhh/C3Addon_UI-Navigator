@@ -1,13 +1,11 @@
 export const config = {
-  highlight: false,
-  isDeprecated: false,
   returnType: "string",
-  description: "Sample Expression",
+  description: "Last navigation direction: up, down, left, or right.",
   params: [],
 };
 
 export const expose = true;
 
 export default function () {
-  return ":)";
+  return this._expNavDirection();
 }

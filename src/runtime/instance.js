@@ -1,64 +1,1397 @@
 import { id, addonType } from "../../config.caw.js";
 import AddonTypeMap from "../../template/addonTypeMap.js";
 
+// Shared name-to-index mapping for the standard Web Gamepad layout.
+// Keeping this at module scope makes remapping easy and avoids per-tick object creation.
+const GAMEPAD_BUTTON_INDEX = {
+  a: 0,
+  b: 1,
+  x: 2,
+  y: 3,
+  lb: 4,
+  rb: 5,
+  lt: 6,
+  rt: 7,
+  back: 8,
+  select: 8,
+  start: 9,
+  l3: 10,
+  r3: 11,
+  up: 12,
+  down: 13,
+  left: 14,
+  right: 15,
+};
+
 export default function (parentClass) {
   return class extends parentClass {
     constructor() {
       super();
       const properties = this._getInitProperties();
-      if (properties) {
-      }
+
+      // 0:autoSyncUIDirector 1:autoLayerGrouping 2:gamepadAutoPoll 3:touchAutoPoll
+      // 4:confirmButton 5:autoBack 6:backButton 7:backKey
+      // 8:navigationMode(combo index) 9:spatialBias 10:autoFocusFirst 11:wrapNavigation
+      // 12:repeatDelayMs 13:repeatRateMs 14:gamepadDeadzone
+      // 15:uidirectorObject 16:gamepadObject 17:gamepadIndex 18:touchObject 19:debugMode
+      this._autoSyncUIDirector = !!properties[0];
+      this._autoLayerGrouping = !!properties[1];
+      this._gamepadAutoPoll = !!properties[2];
+      this._touchAutoPoll = !!properties[3];
+      this._confirmButton = this._normalizeButtonName(properties[4], "a");
+      this._autoBack = !!properties[5];
+      this._backButton = this._normalizeButtonName(properties[6], "b");
+      this._backKey = String(properties[7] ?? "Escape");
+      this._navigationMode = this._combo(properties[8], ["spatial", "ordered"]);
+      this._spatialBias = this._toNumber(properties[9], 2.0);
+      this._autoFocusFirst = !!properties[10];
+      this._wrapNavigation = !!properties[11];
+      this._repeatDelayMs = this._toNumber(properties[12], 400);
+      this._repeatRateMs = this._toNumber(properties[13], 120);
+      this._gamepadDeadzone = this._toNumber(properties[14], 0.15);
+      this._uidirectorObjectName = String(properties[15] ?? "UIDirector");
+      this._gamepadObjectName = String(properties[16] ?? "Gamepad");
+      this._gamepadIndex = Math.max(0, Math.floor(this._toNumber(properties[17], 0)));
+      this._touchObjectName = String(properties[18] ?? "Touch");
+      this._debugMode = !!properties[19];
+      this._keyboardObjectName = "Keyboard";
+      this._mouseObjectName = "Mouse";
+
+      // Focus state and registration cache.
+      this._focusGroups = new Map();
+      this._focusStack = [];
+      this._focusedUID = -1;
+      this._previousFocusUID = -1;
+      this._activeGroupName = "";
+      this._poppedGroupName = "";
+
+      // Input mode transition state.
+      this._inputMode = "mouse_keyboard";
+      this._previousInputMode = "mouse_keyboard";
+
+      // Event-context values exposed by conditions/expressions.
+      this._activeHotkeyID = "";
+      this._navDirection = "";
+      this._backSource = "";
+
+      // Hotkey and per-frame input edge-tracking.
+      this._hotkeys = new Map();
+      this._pressedButtons = new Set();
+      this._previousButtons = new Map();
+      this._previousKeys = new Set();
+
+      this._axisX = 0;
+      this._axisY = 0;
+      this._heldDirection = "";
+      this._nextRepeatAtMs = 0;
+      this._elapsedMs = 0;
+
+      this._lastUIDirectorLayer = "";
+      this._lastUIDirectorState = "";
+      this._uidirectorSynced = false;
+
+      this._cancelBackRequested = false;
+
+      // Mouse activity edge tracking for mouse_keyboard mode detection.
+      this._lastMouseX = 0;
+      this._lastMouseY = 0;
+      this._hasLastMousePos = false;
+      this._mouseAnyDownPrev = false;
+      this._touchCountPrev = 0;
+      this._lastTouchEdge = "none";
+
+      // _tick drives polling/sync and _tick2 handles held-direction repeat.
+      this._setTicking(true);
+      this._setTicking2(true);
     }
 
     _trigger(method) {
-      this.dispatch(method);
       super._trigger(self.C3[AddonTypeMap[addonType]][id].Cnds[method]);
     }
 
-    on(tag, callback, options) {
-      if (!this.events[tag]) {
-        this.events[tag] = [];
-      }
-      this.events[tag].push({ callback, options });
+    onCreate() {
+      this._uidirectorSynced = false;
     }
 
-    off(tag, callback) {
-      if (this.events[tag]) {
-        this.events[tag] = this.events[tag].filter(
-          (event) => event.callback !== callback
-        );
+    _tick() {
+      this._elapsedMs += this.runtime.dt * 1000;
+
+      if (this._autoSyncUIDirector) {
+        this._pollUIDirector();
       }
+
+      if (this._gamepadAutoPoll) {
+        this._pollGamepad();
+      }
+
+      if (this._touchAutoPoll) {
+        this._pollTouch();
+      }
+
+      this._pollMouse();
+      this._pollKeyboard();
     }
 
-    dispatch(tag) {
-      if (this.events[tag]) {
-        this.events[tag].forEach((event) => {
-          if (event.options && event.options.params) {
-            const fn = self.C3[AddonTypeMap[addonType]][id].Cnds[tag];
-            if (fn && !fn.call(this, ...event.options.params)) {
-              return;
-            }
-          }
-          event.callback();
-          if (event.options && event.options.once) {
-            this.off(tag, event.callback);
-          }
-        });
+    _tick2() {
+      if (!this._heldDirection) {
+        return;
       }
+
+      if (this._elapsedMs < this._nextRepeatAtMs) {
+        return;
+      }
+
+      this._moveFocus(this._heldDirection);
+      this._nextRepeatAtMs = this._elapsedMs + this._repeatRateMs;
     }
 
     _release() {
       super._release();
+      this._focusGroups.clear();
+      this._focusStack.length = 0;
+      this._hotkeys.clear();
+      this._pressedButtons.clear();
+      this._previousButtons.clear();
+      this._previousKeys.clear();
     }
 
     _saveToJson() {
+      // Persist only data that can be reconstructed safely across layouts.
       return {
-        // data to be saved for savegames
+        focusGroups: Array.from(this._focusGroups.entries()).map(
+          ([groupName, map]) => [
+            groupName,
+            Array.from(map.values()).map((entry) => ({ ...entry })),
+          ]
+        ),
+        focusStack: [...this._focusStack],
+        focusedUID: this._focusedUID,
+        previousFocusUID: this._previousFocusUID,
+        inputMode: this._inputMode,
+        previousInputMode: this._previousInputMode,
+        hotkeys: Array.from(this._hotkeys.entries()).map(([k, v]) => [k, { ...v }]),
       };
     }
 
     _loadFromJson(o) {
-      // load state for savegames
+      // Save data can come from older versions, so every read has a fallback.
+      this._focusGroups.clear();
+      for (const [groupName, entries] of o.focusGroups ?? []) {
+        const groupMap = new Map();
+        for (const entry of entries ?? []) {
+          groupMap.set(entry.uid, {
+            uid: entry.uid,
+            order: this._toNumber(entry.order, 0),
+          });
+        }
+        this._focusGroups.set(groupName, groupMap);
+      }
+
+      this._focusStack = Array.isArray(o.focusStack) ? [...o.focusStack] : [];
+      this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
+      this._focusedUID = this._toNumber(o.focusedUID, -1);
+      this._previousFocusUID = this._toNumber(o.previousFocusUID, -1);
+      this._inputMode = this._normalizeInputMode(o.inputMode);
+      this._previousInputMode = this._normalizeInputMode(o.previousInputMode);
+
+      this._hotkeys.clear();
+      for (const [hotkeyId, data] of o.hotkeys ?? []) {
+        this._hotkeys.set(String(hotkeyId), {
+          key: String(data?.key ?? ""),
+          gamepadBtn: this._normalizeButtonName(data?.gamepadBtn, ""),
+          groupName: String(data?.groupName ?? ""),
+        });
+      }
+    }
+
+    _combo(value, keys) {
+      return keys[value] ?? keys[0];
+    }
+
+    _toNumber(value, fallback) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    _normalizeButtonName(value, fallback) {
+      const normalized = String(value ?? fallback).trim().toLowerCase();
+      return normalized || fallback;
+    }
+
+    _normalizeInputMode(mode) {
+      const s = String(mode ?? "").toLowerCase();
+      if (s === "gamepad" || s === "touch" || s === "mouse_keyboard") {
+        return s;
+      }
+      return "mouse_keyboard";
+    }
+
+    _normalizeDirectionParam(direction) {
+      const map = ["up", "down", "left", "right"];
+      if (typeof direction === "number") {
+        return map[direction] ?? "";
+      }
+
+      const d = String(direction ?? "").toLowerCase();
+      return map.includes(d) ? d : "";
+    }
+
+    _normalizeInputModeParam(mode) {
+      const map = ["mouse_keyboard", "gamepad", "touch"];
+      if (typeof mode === "number") {
+        return map[mode] ?? "mouse_keyboard";
+      }
+
+      return this._normalizeInputMode(mode);
+    }
+
+    _getActiveGroupEntries() {
+      if (!this._activeGroupName) {
+        return [];
+      }
+
+      const groupMap = this._focusGroups.get(this._activeGroupName);
+      if (!groupMap) {
+        return [];
+      }
+
+      // Build a sorted, live-only list once, then share it with nav/focus methods.
+      const entries = [];
+      for (const entry of groupMap.values()) {
+        if (this._isFocusableInteractive(entry.uid)) {
+          entries.push(entry);
+        }
+      }
+
+      entries.sort((a, b) => a.order - b.order || a.uid - b.uid);
+      return entries;
+    }
+
+    _isFocusableInteractive(uid) {
+      const instance = this.runtime.getInstanceByUID(uid);
+      if (!instance) {
+        return false;
+      }
+
+      const layer = instance.layer;
+      if (!layer) {
+        return false;
+      }
+
+      const isInteractive =
+        typeof layer.isSelfAndParentsInteractive === "boolean"
+          ? layer.isSelfAndParentsInteractive
+          : !!layer.isInteractive;
+
+      const isVisible =
+        typeof layer.isSelfAndParentsVisible === "boolean"
+          ? layer.isSelfAndParentsVisible
+          : !!layer.isVisible;
+
+      return isInteractive && isVisible;
+    }
+
+    _setBehaviorFocused(uid, isFocused) {
+      const instance = this.runtime.getInstanceByUID(uid);
+      if (!instance?.behaviors) {
+        return;
+      }
+
+      const behavior = Object.values(instance.behaviors).find(
+        (b) => typeof b?._setFocused === "function"
+      );
+
+      behavior?._setFocused(!!isFocused);
+    }
+
+    _setFocusInternal(uid) {
+      const nextUID = this._toNumber(uid, -1);
+      if (nextUID === this._focusedUID) {
+        return;
+      }
+
+      if (this._focusedUID >= 0) {
+        this._setBehaviorFocused(this._focusedUID, false);
+      }
+
+      this._previousFocusUID = this._focusedUID;
+      this._focusedUID = nextUID >= 0 ? nextUID : -1;
+
+      if (this._focusedUID >= 0) {
+        this._setBehaviorFocused(this._focusedUID, true);
+      }
+
+      // Fire trigger only after state is committed so conditions/expressions see current data.
+      this._debug(
+        "focus changed",
+        `prev=${this._previousFocusUID} next=${this._focusedUID}`
+      );
+      this._trigger("OnFocusChanged");
+    }
+
+    _ensureValidFocus() {
+      if (this._focusedUID >= 0 && this._isFocusableInteractive(this._focusedUID)) {
+        return;
+      }
+
+      if (!this._autoFocusFirst) {
+        this._setFocusInternal(-1);
+        return;
+      }
+
+      const entries = this._getActiveGroupEntries();
+      if (!entries.length) {
+        this._setFocusInternal(-1);
+        return;
+      }
+
+      this._setFocusInternal(entries[0].uid);
+    }
+
+    _directionFromAxis(x, y) {
+      const ax = Math.abs(x);
+      const ay = Math.abs(y);
+      if (ax < this._gamepadDeadzone && ay < this._gamepadDeadzone) {
+        return "";
+      }
+
+      if (ax >= ay) {
+        return x < 0 ? "left" : "right";
+      }
+      return y < 0 ? "up" : "down";
+    }
+
+    _triggerNavigation(direction) {
+      if (!direction) {
+        return;
+      }
+
+      // OnNavigationMoved is emitted only when focus actually changed.
+      if (this._moveFocus(direction)) {
+        this._navDirection = direction;
+        this._trigger("OnNavigationMoved");
+      }
+    }
+
+    _setHeldDirection(direction) {
+      if (!direction) {
+        this._heldDirection = "";
+        this._nextRepeatAtMs = 0;
+        return;
+      }
+
+      if (this._heldDirection !== direction) {
+        this._heldDirection = direction;
+        this._nextRepeatAtMs = this._elapsedMs + this._repeatDelayMs;
+      }
+    }
+
+    _moveFocus(direction) {
+      // Navigation always operates on the active group and ignores stale/missing UIDs.
+      const entries = this._getActiveGroupEntries();
+      if (!entries.length) {
+        return false;
+      }
+
+      if (this._focusedUID < 0 || !entries.some((e) => e.uid === this._focusedUID)) {
+        this._setFocusInternal(entries[0].uid);
+        return true;
+      }
+
+      if (this._navigationMode === "ordered") {
+        return this._moveFocusOrdered(entries, direction);
+      }
+
+      return this._moveFocusSpatial(entries, direction);
+    }
+
+    _moveFocusOrdered(entries, direction) {
+      const currentIndex = entries.findIndex((e) => e.uid === this._focusedUID);
+      if (currentIndex < 0) {
+        this._setFocusInternal(entries[0].uid);
+        return true;
+      }
+
+      const delta = direction === "up" || direction === "left" ? -1 : 1;
+      let nextIndex = currentIndex + delta;
+
+      if (nextIndex < 0 || nextIndex >= entries.length) {
+        if (!this._wrapNavigation) {
+          return false;
+        }
+        nextIndex = nextIndex < 0 ? entries.length - 1 : 0;
+      }
+
+      this._setFocusInternal(entries[nextIndex].uid);
+      return true;
+    }
+
+    _getInstancePos(uid) {
+      const instance = this.runtime.getInstanceByUID(uid);
+      if (!instance) {
+        return null;
+      }
+
+      const x = this._toNumber(instance.x, 0);
+      const y = this._toNumber(instance.y, 0);
+      return { x, y };
+    }
+
+    _moveFocusSpatial(entries, direction) {
+      // Spatial routing uses a directional primary distance plus perpendicular penalty.
+      // Lower score wins, with _spatialBias controlling strictness of alignment.
+      const current = this._getInstancePos(this._focusedUID);
+      if (!current) {
+        this._setFocusInternal(entries[0].uid);
+        return true;
+      }
+
+      let bestUID = -1;
+      let bestScore = Number.POSITIVE_INFINITY;
+
+      for (const entry of entries) {
+        if (entry.uid === this._focusedUID) {
+          continue;
+        }
+
+        const pos = this._getInstancePos(entry.uid);
+        if (!pos) {
+          continue;
+        }
+
+        const dx = pos.x - current.x;
+        const dy = pos.y - current.y;
+
+        let primary = 0;
+        let perpendicular = 0;
+
+        if (direction === "up") {
+          if (dy >= 0) continue;
+          primary = -dy;
+          perpendicular = Math.abs(dx);
+        } else if (direction === "down") {
+          if (dy <= 0) continue;
+          primary = dy;
+          perpendicular = Math.abs(dx);
+        } else if (direction === "left") {
+          if (dx >= 0) continue;
+          primary = -dx;
+          perpendicular = Math.abs(dy);
+        } else if (direction === "right") {
+          if (dx <= 0) continue;
+          primary = dx;
+          perpendicular = Math.abs(dy);
+        }
+
+        const score = primary + perpendicular * this._spatialBias;
+        if (score < bestScore) {
+          bestScore = score;
+          bestUID = entry.uid;
+        }
+      }
+
+      if (bestUID < 0) {
+        if (!this._wrapNavigation) {
+          return false;
+        }
+        return this._moveFocusOrdered(entries, direction);
+      }
+
+      this._setFocusInternal(bestUID);
+      return true;
+    }
+
+    _activateFocused() {
+      if (this._focusedUID < 0) {
+        return;
+      }
+
+      const instance = this.runtime.getInstanceByUID(this._focusedUID);
+      if (!instance?.behaviors) {
+        return;
+      }
+
+      const activatable = Object.values(instance.behaviors).find(
+        (b) => typeof b?._activate === "function"
+      );
+      activatable?._activate();
+    }
+
+    _resolveObjectInstance(objectName) {
+      const type = this.runtime.objects?.[objectName];
+      if (!type || typeof type.getAllInstances !== "function") {
+        return null;
+      }
+      const instances = type.getAllInstances();
+      return instances[0] ?? null;
+    }
+
+    _readExternalExpression(instance, key) {
+      if (!instance) {
+        return "";
+      }
+
+      if (typeof instance.getExpression === "function") {
+        return instance.getExpression(key);
+      }
+
+      if (typeof instance[key] === "function") {
+        return instance[key]();
+      }
+
+      return instance[key] ?? "";
+    }
+
+    _pollUIDirector() {
+      const uiDirector = this._resolveObjectInstance(this._uidirectorObjectName);
+      if (!uiDirector) {
+        this._uidirectorSynced = false;
+        return;
+      }
+
+      const layer = String(
+        this._readExternalExpression(uiDirector, "LastChangedLayer") ?? ""
+      );
+      const state = String(
+        this._readExternalExpression(uiDirector, "LastChangedState") ?? ""
+      ).toLowerCase();
+
+      const changed = layer !== this._lastUIDirectorLayer || state !== this._lastUIDirectorState;
+      if (!changed || !layer || !state) {
+        this._uidirectorSynced = true;
+        return;
+      }
+
+      this._lastUIDirectorLayer = layer;
+      this._lastUIDirectorState = state;
+      this._uidirectorSynced = true;
+
+      // Mirror UIDirector stack changes without taking ownership of screen visibility.
+      if (state === "focused") {
+        this._pushFocusGroup(layer);
+      } else if (state === "hidden" && this._activeGroupName === layer) {
+        this._popFocusGroup();
+      }
+    }
+
+    _toBooleanArray(values) {
+      if (!Array.isArray(values)) {
+        return [];
+      }
+      return values.map((v) => !!v);
+    }
+
+    _toNumberArray(values) {
+      if (!Array.isArray(values)) {
+        return [];
+      }
+      return values.map((v) => this._toNumber(v, 0));
+    }
+
+    _normalizeWebGamepadSnapshot(gp) {
+      if (!gp) {
+        return null;
+      }
+
+      const buttons = Array.isArray(gp.buttons)
+        ? gp.buttons.map((b) => !!(b && (b.pressed || b.value > 0.5)))
+        : [];
+
+      const buttonValues = Array.isArray(gp.buttons)
+        ? gp.buttons.map((b) => this._toNumber(b?.value, b?.pressed ? 1 : 0))
+        : [];
+
+      const axes = this._toNumberArray(gp.axes);
+
+      return {
+        buttons,
+        buttonValues,
+        axes,
+      };
+    }
+
+    _snapshotFromRuntimeGamepads() {
+      const pads = this.runtime?.gamepads;
+      if (!Array.isArray(pads)) {
+        return null;
+      }
+
+      return this._normalizeWebGamepadSnapshot(pads[this._gamepadIndex]);
+    }
+
+    _snapshotFromGamepadObject() {
+      const gamepadObj = this._resolveObjectInstance(this._gamepadObjectName);
+      if (!gamepadObj) {
+        return null;
+      }
+
+      // Some runtimes expose a direct getGamepad(index) wrapper returning Web Gamepad data.
+      if (typeof gamepadObj.getGamepad === "function") {
+        const gp = gamepadObj.getGamepad(this._gamepadIndex);
+        const snap = this._normalizeWebGamepadSnapshot(gp);
+        if (snap) {
+          return snap;
+        }
+      }
+
+      // Fallback duck-typed extraction for addon wrappers that expose arrays directly.
+      const buttons = this._toBooleanArray(gamepadObj.buttons);
+      const buttonValues = this._toNumberArray(gamepadObj.buttonValues);
+      const axes = this._toNumberArray(gamepadObj.axes);
+
+      if (buttons.length || buttonValues.length || axes.length) {
+        return {
+          buttons,
+          buttonValues,
+          axes,
+        };
+      }
+
+      return null;
+    }
+
+    _snapshotFromNavigatorFallback() {
+      const pads =
+        typeof navigator?.getGamepads === "function" ? navigator.getGamepads() : null;
+      if (!pads) {
+        return null;
+      }
+
+      return this._normalizeWebGamepadSnapshot(pads[this._gamepadIndex]);
+    }
+
+    _getGamepadSnapshot() {
+      // Priority order: runtime-managed gamepads -> configured Gamepad object -> browser fallback.
+      // This keeps behavior aligned with Construct's input layer when available.
+      return (
+        this._snapshotFromRuntimeGamepads() ||
+        this._snapshotFromGamepadObject() ||
+        this._snapshotFromNavigatorFallback()
+      );
+    }
+
+    _snapshotFromRuntimeKeyboard() {
+      const keyboard = this.runtime?.keyboard;
+      if (!keyboard || typeof keyboard.isKeyDown !== "function") {
+        return null;
+      }
+
+      return {
+        isKeyDown: (key) => !!keyboard.isKeyDown(key),
+      };
+    }
+
+    _snapshotFromKeyboardObject() {
+      const keyboardObj = this._resolveObjectInstance(this._keyboardObjectName);
+      if (!keyboardObj) {
+        return null;
+      }
+
+      if (typeof keyboardObj.isKeyDown === "function") {
+        return {
+          isKeyDown: (key) => !!keyboardObj.isKeyDown(key),
+        };
+      }
+
+      return null;
+    }
+
+    _getKeyboardSnapshot() {
+      // Prefer runtime keyboard, then Keyboard addon object when available.
+      return this._snapshotFromRuntimeKeyboard() || this._snapshotFromKeyboardObject();
+    }
+
+    _readMouseButton(source, index, names) {
+      if (typeof source?.isButtonDown === "function") {
+        if (source.isButtonDown(index)) {
+          return true;
+        }
+        for (const name of names) {
+          if (source.isButtonDown(name)) {
+            return true;
+          }
+        }
+      }
+
+      const propNames = [
+        `is${names[0][0].toUpperCase()}${names[0].slice(1)}Down`,
+        `${names[0]}ButtonDown`,
+        `${names[0]}Down`,
+      ];
+
+      for (const p of propNames) {
+        if (typeof source?.[p] === "boolean") {
+          return source[p];
+        }
+      }
+
+      return false;
+    }
+
+    _extractMouseSnapshot(source) {
+      if (!source) {
+        return null;
+      }
+
+      const x = this._toNumber(
+        source.mouseX ?? source.x ?? source.clientX ?? source.pointerX,
+        Number.NaN
+      );
+      const y = this._toNumber(
+        source.mouseY ?? source.y ?? source.clientY ?? source.pointerY,
+        Number.NaN
+      );
+
+      const hasPos = Number.isFinite(x) && Number.isFinite(y);
+      const leftDown = this._readMouseButton(source, 0, ["left", "lmb"]);
+      const middleDown = this._readMouseButton(source, 1, ["middle", "mmb"]);
+      const rightDown = this._readMouseButton(source, 2, ["right", "rmb"]);
+
+      return {
+        hasPos,
+        x: hasPos ? x : 0,
+        y: hasPos ? y : 0,
+        anyDown: !!(leftDown || middleDown || rightDown),
+      };
+    }
+
+    _snapshotFromRuntimeMouse() {
+      const mouse = this.runtime?.mouse;
+      const snapshot = this._extractMouseSnapshot(mouse);
+      if (!snapshot) {
+        return null;
+      }
+
+      if (snapshot.hasPos || snapshot.anyDown) {
+        return snapshot;
+      }
+
+      return null;
+    }
+
+    _snapshotFromMouseObject() {
+      const mouseObj = this._resolveObjectInstance(this._mouseObjectName);
+      const snapshot = this._extractMouseSnapshot(mouseObj);
+      if (!snapshot) {
+        return null;
+      }
+
+      if (snapshot.hasPos || snapshot.anyDown) {
+        return snapshot;
+      }
+
+      return null;
+    }
+
+    _getMouseSnapshot() {
+      // Prefer runtime mouse, then Mouse addon object.
+      return this._snapshotFromRuntimeMouse() || this._snapshotFromMouseObject();
+    }
+
+    _extractTouchSnapshot(source) {
+      if (!source) {
+        return null;
+      }
+
+      let count = 0;
+
+      if (typeof source.getTouchCount === "function") {
+        count = this._toNumber(source.getTouchCount(), 0);
+      } else if (Array.isArray(source.touches)) {
+        count = source.touches.length;
+      } else if (typeof source.touchCount === "number") {
+        count = source.touchCount;
+      } else if (typeof source.isInTouch === "function") {
+        count = source.isInTouch() ? 1 : 0;
+      } else if (typeof source.isTouching === "boolean") {
+        count = source.isTouching ? 1 : 0;
+      }
+
+      const touchCount = Math.max(0, Math.floor(this._toNumber(count, 0)));
+
+      return {
+        count: touchCount,
+        active: touchCount > 0,
+      };
+    }
+
+    _snapshotFromRuntimeTouch() {
+      const touch = this.runtime?.touch;
+      const snapshot = this._extractTouchSnapshot(touch);
+      if (!snapshot) {
+        return null;
+      }
+
+      if (snapshot.active) {
+        return snapshot;
+      }
+
+      // Keep zero-count snapshots so release edges are still visible to state tracking.
+      return snapshot;
+    }
+
+    _snapshotFromTouchObject() {
+      const touchObj = this._resolveObjectInstance(this._touchObjectName);
+      const snapshot = this._extractTouchSnapshot(touchObj);
+      if (!snapshot) {
+        return null;
+      }
+      return snapshot;
+    }
+
+    _getTouchSnapshot() {
+      // Prefer runtime touch, then configured Touch object.
+      return this._snapshotFromRuntimeTouch() || this._snapshotFromTouchObject();
+    }
+
+    _onTouchStartEdge(count) {
+      // Internal edge hook reserved for future touch trigger ACEs.
+      this._lastTouchEdge = "start";
+      this._debug("touch", `start count=${count}`);
+    }
+
+    _onTouchEndEdge() {
+      // Internal edge hook reserved for future touch trigger ACEs.
+      this._lastTouchEdge = "end";
+      this._debug("touch", "end");
+    }
+
+    _pollGamepad() {
+      const snapshot = this._getGamepadSnapshot();
+      if (!snapshot) {
+        this._setHeldDirection("");
+        return;
+      }
+
+      let navDirection = "";
+
+      const isPressed = (index) => {
+        if (index < 0) {
+          return false;
+        }
+        return !!snapshot.buttons?.[index];
+      };
+
+      const buttonValue = (index) => {
+        if (index < 0) {
+          return 0;
+        }
+        return this._toNumber(snapshot.buttonValues?.[index], isPressed(index) ? 1 : 0);
+      };
+
+      const justPressed = (name) => {
+        const normalized = this._normalizeButtonName(name, "");
+        const index = GAMEPAD_BUTTON_INDEX[normalized] ?? -1;
+        const pressed = isPressed(index) || buttonValue(index) > 0.5;
+        const wasPressed = !!this._previousButtons.get(normalized);
+        this._previousButtons.set(normalized, pressed);
+        return pressed && !wasPressed;
+      };
+
+      if (justPressed(this._confirmButton)) {
+        this._setInputMode("gamepad");
+        this._activateFocused();
+      }
+
+      if (justPressed(this._backButton)) {
+        this._setInputMode("gamepad");
+        this._requestBack("gamepad");
+      }
+
+      if (justPressed("up")) navDirection = "up";
+      else if (justPressed("down")) navDirection = "down";
+      else if (justPressed("left")) navDirection = "left";
+      else if (justPressed("right")) navDirection = "right";
+
+      if (navDirection) {
+        this._setInputMode("gamepad");
+        this._triggerNavigation(navDirection);
+        this._setHeldDirection(navDirection);
+      } else {
+        const axisX = this._toNumber(snapshot.axes?.[0], 0);
+        const axisY = this._toNumber(snapshot.axes?.[1], 0);
+        const axisDirection = this._directionFromAxis(axisX, axisY);
+        this._axisX = axisX;
+        this._axisY = axisY;
+
+        if (axisDirection) {
+          this._setInputMode("gamepad");
+          if (axisDirection !== this._heldDirection) {
+            this._triggerNavigation(axisDirection);
+          }
+          this._setHeldDirection(axisDirection);
+        } else {
+          this._setHeldDirection("");
+        }
+      }
+
+      this._pollHotkeysFromGamepad(justPressed);
+    }
+
+    _pollHotkeysFromGamepad(justPressed) {
+      for (const [hotkeyId, def] of this._hotkeys.entries()) {
+        if (def.groupName && def.groupName !== this._activeGroupName) {
+          continue;
+        }
+        if (!def.gamepadBtn) {
+          continue;
+        }
+        if (justPressed(def.gamepadBtn)) {
+          this._setInputMode("gamepad");
+          this._activeHotkeyID = hotkeyId;
+          this._trigger("OnHotkeyPressed");
+        }
+      }
+    }
+
+    _pollKeyboard() {
+      const keyboard = this._getKeyboardSnapshot();
+      if (!keyboard) {
+        return;
+      }
+
+      const isBackDown = !!keyboard.isKeyDown(this._backKey);
+      const wasBackDown = this._previousKeys.has(this._backKey);
+
+      if (isBackDown) {
+        this._previousKeys.add(this._backKey);
+      } else {
+        this._previousKeys.delete(this._backKey);
+      }
+
+      if (isBackDown && !wasBackDown) {
+        this._setInputMode("mouse_keyboard");
+        this._requestBack("keyboard");
+      }
+
+      for (const [hotkeyId, def] of this._hotkeys.entries()) {
+        if (!def.key) {
+          continue;
+        }
+        if (def.groupName && def.groupName !== this._activeGroupName) {
+          continue;
+        }
+
+        const down = !!keyboard.isKeyDown(def.key);
+        const marker = `hk:${hotkeyId}`;
+        const wasDown = this._previousKeys.has(marker);
+
+        if (down) {
+          this._previousKeys.add(marker);
+        } else {
+          this._previousKeys.delete(marker);
+        }
+
+        if (down && !wasDown) {
+          this._setInputMode("mouse_keyboard");
+          this._activeHotkeyID = hotkeyId;
+          this._trigger("OnHotkeyPressed");
+        }
+      }
+    }
+
+    _pollMouse() {
+      const mouse = this._getMouseSnapshot();
+      if (!mouse) {
+        return;
+      }
+
+      let moved = false;
+      if (mouse.hasPos) {
+        moved =
+          !this._hasLastMousePos ||
+          mouse.x !== this._lastMouseX ||
+          mouse.y !== this._lastMouseY;
+      }
+
+      const mousePressedEdge = mouse.anyDown && !this._mouseAnyDownPrev;
+
+      if (moved || mousePressedEdge) {
+        this._setInputMode("mouse_keyboard");
+      }
+
+      if (mouse.hasPos) {
+        this._lastMouseX = mouse.x;
+        this._lastMouseY = mouse.y;
+        this._hasLastMousePos = true;
+      }
+
+      this._mouseAnyDownPrev = mouse.anyDown;
+    }
+
+    _pollTouch() {
+      const touch = this._getTouchSnapshot();
+      if (!touch) {
+        return;
+      }
+
+      if (this._touchCountPrev <= 0 && touch.count > 0) {
+        this._onTouchStartEdge(touch.count);
+      } else if (this._touchCountPrev > 0 && touch.count <= 0) {
+        this._onTouchEndEdge();
+      }
+
+      if (touch.active) {
+        this._setInputMode("touch");
+      }
+
+      this._touchCountPrev = touch.count;
+    }
+
+    _setInputMode(mode) {
+      const next = this._normalizeInputMode(mode);
+      if (next === this._inputMode) {
+        return;
+      }
+
+      this._previousInputMode = this._inputMode;
+      this._inputMode = next;
+      this._debug("input mode", `${this._previousInputMode} -> ${this._inputMode}`);
+      this._trigger("OnInputModeChanged");
+    }
+
+    _requestBack(source) {
+      this._cancelBackRequested = false;
+      this._backSource = source;
+      this._trigger("OnBackRequested");
+
+      // Allow event sheets to intercept back before delegating to UIDirector.
+      if (this._cancelBackRequested || !this._autoBack) {
+        return;
+      }
+
+      const uiDirector = this._resolveObjectInstance(this._uidirectorObjectName);
+      if (typeof uiDirector?._goBack === "function") {
+        uiDirector._goBack();
+      }
+    }
+
+    _debug(topic, value) {
+      if (!this._debugMode) {
+        return;
+      }
+      console.log(`[UIForge] ${topic}: ${value}`);
+    }
+
+    _register(uid, groupName, order) {
+      const uidNum = Math.floor(this._toNumber(uid, -1));
+      if (uidNum < 0) {
+        return;
+      }
+
+      // Blank group names optionally resolve to the instance layer for zero-config setup.
+      let resolvedGroup = String(groupName ?? "").trim();
+      if (!resolvedGroup && this._autoLayerGrouping) {
+        const inst = this.runtime.getInstanceByUID(uidNum);
+        resolvedGroup = String(inst?.layer?.name ?? "").trim();
+      }
+
+      if (!resolvedGroup) {
+        return;
+      }
+
+      if (!this._focusGroups.has(resolvedGroup)) {
+        this._focusGroups.set(resolvedGroup, new Map());
+      }
+
+      const group = this._focusGroups.get(resolvedGroup);
+      group.set(uidNum, {
+        uid: uidNum,
+        order: this._toNumber(order, 0),
+      });
+
+      this._ensureValidFocus();
+    }
+
+    _unregister(uid) {
+      const uidNum = Math.floor(this._toNumber(uid, -1));
+      if (uidNum < 0) {
+        return;
+      }
+
+      for (const [groupName, group] of this._focusGroups.entries()) {
+        if (!group.has(uidNum)) {
+          continue;
+        }
+
+        group.delete(uidNum);
+        if (group.size === 0) {
+          this._focusGroups.delete(groupName);
+        }
+      }
+
+      if (this._focusedUID === uidNum) {
+        this._ensureValidFocus();
+      }
+    }
+
+    _setFocusByUID(uid) {
+      const uidNum = Math.floor(this._toNumber(uid, -1));
+      if (uidNum < 0 || !this._isFocusableInteractive(uidNum)) {
+        this._setFocusInternal(-1);
+        return;
+      }
+      this._setFocusInternal(uidNum);
+    }
+
+    _clearFocus() {
+      this._setFocusInternal(-1);
+    }
+
+    _moveFocusInDirectionAction(direction) {
+      const d = this._normalizeDirectionParam(direction);
+      if (!d) {
+        return;
+      }
+      this._triggerNavigation(d);
+    }
+
+    _pushFocusGroup(groupName) {
+      const name = String(groupName ?? "").trim();
+      if (!name) {
+        return;
+      }
+
+      this._focusStack.push(name);
+      this._activeGroupName = name;
+      this._debug("group push", name);
+
+      if (this._autoFocusFirst) {
+        const entries = this._getActiveGroupEntries();
+        this._setFocusInternal(entries[0]?.uid ?? -1);
+      } else {
+        this._ensureValidFocus();
+      }
+
+      this._trigger("OnFocusGroupPushed");
+    }
+
+    _popFocusGroup() {
+      if (!this._focusStack.length) {
+        return;
+      }
+
+      this._poppedGroupName = this._focusStack.pop() ?? "";
+      this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
+      this._debug("group pop", this._poppedGroupName);
+
+      if (this._autoFocusFirst) {
+        const entries = this._getActiveGroupEntries();
+        this._setFocusInternal(entries[0]?.uid ?? -1);
+      } else {
+        this._ensureValidFocus();
+      }
+
+      this._trigger("OnFocusGroupPopped");
+    }
+
+    _clearFocusStack() {
+      this._focusStack.length = 0;
+      this._activeGroupName = "";
+      this._setFocusInternal(-1);
+    }
+
+    _registerFocusable(uid, groupName, order) {
+      this._register(uid, groupName, order);
+    }
+
+    _unregisterFocusable(uid) {
+      this._unregister(uid);
+    }
+
+    _registerHotkey(key, gamepadBtn, hotkeyId, groupName) {
+      const idKey = String(hotkeyId ?? "").trim();
+      if (!idKey) {
+        return;
+      }
+      this._hotkeys.set(idKey, {
+        key: String(key ?? "").trim(),
+        gamepadBtn: this._normalizeButtonName(gamepadBtn, ""),
+        groupName: String(groupName ?? "").trim(),
+      });
+    }
+
+    _unregisterHotkey(hotkeyId) {
+      this._hotkeys.delete(String(hotkeyId ?? ""));
+    }
+
+    _notifyGamepadButtonPressed(button) {
+      if (this._gamepadAutoPoll) {
+        return;
+      }
+
+      const b = this._normalizeButtonName(button, "");
+      if (!b) {
+        return;
+      }
+
+      this._pressedButtons.add(b);
+      this._setInputMode("gamepad");
+
+      if (b === this._confirmButton) {
+        this._activateFocused();
+      }
+      if (b === this._backButton) {
+        this._requestBack("gamepad");
+      }
+      if (b === "up" || b === "down" || b === "left" || b === "right") {
+        this._triggerNavigation(b);
+        this._setHeldDirection(b);
+      }
+
+      for (const [hotkeyId, def] of this._hotkeys.entries()) {
+        if (def.groupName && def.groupName !== this._activeGroupName) {
+          continue;
+        }
+        if (def.gamepadBtn === b) {
+          this._activeHotkeyID = hotkeyId;
+          this._trigger("OnHotkeyPressed");
+        }
+      }
+    }
+
+    _notifyGamepadButtonReleased(button) {
+      if (this._gamepadAutoPoll) {
+        return;
+      }
+
+      const b = this._normalizeButtonName(button, "");
+      this._pressedButtons.delete(b);
+      if (this._heldDirection === b) {
+        this._setHeldDirection("");
+      }
+    }
+
+    _notifyAnalogAxis(axisX, axisY) {
+      if (this._gamepadAutoPoll) {
+        return;
+      }
+
+      this._axisX = this._toNumber(axisX, 0);
+      this._axisY = this._toNumber(axisY, 0);
+
+      const direction = this._directionFromAxis(this._axisX, this._axisY);
+      if (direction) {
+        this._setInputMode("gamepad");
+        if (direction !== this._heldDirection) {
+          this._triggerNavigation(direction);
+        }
+        this._setHeldDirection(direction);
+      } else {
+        this._setHeldDirection("");
+      }
+    }
+
+    _notifyTouchStart(_touchX, _touchY, _touchId) {
+      if (this._touchAutoPoll) {
+        return;
+      }
+      this._setInputMode("touch");
+    }
+
+    _notifyTouchEnd(_touchId) {
+      if (this._touchAutoPoll) {
+        return;
+      }
+      this._setInputMode("mouse_keyboard");
+    }
+
+    _cancelBack() {
+      this._cancelBackRequested = true;
+    }
+
+    _forceInputMode(mode) {
+      this._setInputMode(this._normalizeInputModeParam(mode));
+    }
+
+    _isElementFocused(uid) {
+      return this._focusedUID === Math.floor(this._toNumber(uid, -1));
+    }
+
+    _isInInputMode(mode) {
+      return this._inputMode === this._normalizeInputModeParam(mode);
+    }
+
+    _isFocusGroupActive(groupName) {
+      return this._activeGroupName === String(groupName ?? "");
+    }
+
+    _isFocusStackEmpty() {
+      return this._focusStack.length === 0;
+    }
+
+    _onHotkeyPressedFilter(hotkeyId) {
+      const filter = String(hotkeyId ?? "").trim();
+      return !filter || filter === this._activeHotkeyID;
+    }
+
+    _onFocusGroupPushedFilter(groupName) {
+      const filter = String(groupName ?? "").trim();
+      return !filter || filter === this._activeGroupName;
+    }
+
+    _onFocusGroupPoppedFilter(groupName) {
+      const filter = String(groupName ?? "").trim();
+      return !filter || filter === this._poppedGroupName;
+    }
+
+    _expFocusedUID() {
+      return this._focusedUID;
+    }
+
+    _expPreviousFocusUID() {
+      return this._previousFocusUID;
+    }
+
+    _expInputMode() {
+      return this._inputMode;
+    }
+
+    _expPreviousInputMode() {
+      return this._previousInputMode;
+    }
+
+    _expActiveGroupName() {
+      return this._activeGroupName;
+    }
+
+    _expPoppedGroupName() {
+      return this._poppedGroupName;
+    }
+
+    _expActiveHotkeyID() {
+      return this._activeHotkeyID;
+    }
+
+    _expNavDirection() {
+      return this._navDirection;
+    }
+
+    _expBackSource() {
+      return this._backSource;
+    }
+
+    _expFocusStackDepth() {
+      return this._focusStack.length;
+    }
+
+    _getDebuggerProperties() {
+      // Keep debugger fields compact and stable for quick inspection in preview.
+      return [
+        {
+          title: `$${this.type.name} - UIForge`,
+          properties: [
+            { name: "$inputMode", value: this._inputMode },
+            { name: "$focusedUID", value: this._focusedUID },
+            { name: "$activeGroup", value: this._activeGroupName },
+            { name: "$stackDepth", value: this._focusStack.length },
+            { name: "$gamepadAutoPoll", value: this._gamepadAutoPoll },
+            { name: "$touchAutoPoll", value: this._touchAutoPoll },
+            { name: "$autoLayerGrouping", value: this._autoLayerGrouping },
+            { name: "$uidirectorSynced", value: this._uidirectorSynced },
+          ],
+        },
+      ];
     }
   };
 }

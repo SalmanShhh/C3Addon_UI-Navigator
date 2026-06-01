@@ -38,7 +38,12 @@ export const files = {
 };
 
 // categories that are not filled will use the folder name
-export const aceCategories = {};
+export const aceCategories = {
+  Focus_Management: "Focus",
+  Focus_Groups: "Focus Groups",
+  Hotkeys: "Hotkeys",
+  Manual_Override: "Manual Override",
+};
 
 export const info = {
   // icon: "icon.svg",
@@ -79,45 +84,186 @@ export const info = {
 };
 
 export const properties = [
-  /*
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "autoSyncUIDirector",
+    options: {
+      initialValue: true,
+    },
+    name: "Auto-Sync UIDirector",
+    desc: "Polls UIDirector LastChangedLayer/State each tick and auto-pushes/pops focus groups.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "autoLayerGrouping",
+    options: {
+      initialValue: true,
+    },
+    name: "Auto Layer Grouping",
+    desc: "If focusGroup is blank, use the instance C3 layer name as the focus group.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "gamepadAutoPoll",
+    options: {
+      initialValue: true,
+    },
+    name: "Gamepad Auto-Poll",
+    desc: "Reads gamepad input every tick for navigation, confirm, and back.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "touchAutoPoll",
+    options: {
+      initialValue: true,
+    },
+    name: "Touch Auto-Poll",
+    desc: "Reads touch/mouse state for mode switching and hover simulation.",
+  },
+  {
+    type: PROPERTY_TYPE.TEXT,
+    id: "confirmButton",
+    options: {
+      initialValue: "a",
+    },
+    name: "Confirm Button",
+    desc: "Gamepad button name that activates the focused element.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "autoBack",
+    options: {
+      initialValue: true,
+    },
+    name: "Auto Back",
+    desc: "On back input, fire OnBackRequested then call UIDirector._goBack() when available.",
+  },
+  {
+    type: PROPERTY_TYPE.TEXT,
+    id: "backButton",
+    options: {
+      initialValue: "b",
+    },
+    name: "Back Button",
+    desc: "Gamepad button name used for back navigation.",
+  },
+  {
+    type: PROPERTY_TYPE.TEXT,
+    id: "backKey",
+    options: {
+      initialValue: "Escape",
+    },
+    name: "Back Key",
+    desc: "Keyboard key used for back navigation.",
+  },
+  {
+    type: PROPERTY_TYPE.COMBO,
+    id: "navigationMode",
+    options: {
+      initialValue: "spatial",
+      items: [{ spatial: "Spatial" }, { ordered: "Ordered" }],
+    },
+    name: "Navigation Mode",
+    desc: "Spatial chooses nearest in direction. Ordered follows focus order.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "spatialBias",
+    options: {
+      initialValue: 2.0,
+    },
+    name: "Spatial Bias",
+    desc: "Penalty multiplier for perpendicular offset during spatial navigation.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "autoFocusFirst",
+    options: {
+      initialValue: true,
+    },
+    name: "Auto-Focus First",
+    desc: "Focus the lowest-order enabled element when a group is pushed.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "wrapNavigation",
+    options: {
+      initialValue: true,
+    },
+    name: "Wrap Navigation",
+    desc: "When no forward candidate exists, wrap to start/end.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "repeatDelayMs",
+    options: {
+      initialValue: 400,
+    },
+    name: "Repeat Delay (ms)",
+    desc: "Hold delay before gamepad analog navigation auto-repeat begins.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "repeatRateMs",
+    options: {
+      initialValue: 120,
+    },
+    name: "Repeat Rate (ms)",
+    desc: "Time between repeated navigation moves while held.",
+  },
+  {
+    type: PROPERTY_TYPE.FLOAT,
+    id: "gamepadDeadzone",
+    options: {
+      initialValue: 0.15,
+    },
+    name: "Gamepad Deadzone",
+    desc: "Stick input below this magnitude is ignored.",
+  },
+  {
+    type: PROPERTY_TYPE.TEXT,
+    id: "uidirectorObject",
+    options: {
+      initialValue: "UIDirector",
+    },
+    name: "UIDirector Object",
+    desc: "Runtime object name used to locate UIDirector.",
+  },
+  {
+    type: PROPERTY_TYPE.TEXT,
+    id: "gamepadObject",
+    options: {
+      initialValue: "Gamepad",
+    },
+    name: "Gamepad Object",
+    desc: "Runtime object name for the C3 Gamepad object.",
+  },
   {
     type: PROPERTY_TYPE.INTEGER,
-    id: "property_id",
+    id: "gamepadIndex",
     options: {
       initialValue: 0,
-      interpolatable: false,
-
-      // minValue: 0, // omit to disable
-      // maxValue: 100, // omit to disable
-
-      // for type combo only
-      // items: [
-      //   {itemId1: "item name1" },
-      //   {itemId2: "item name2" },
-      // ],
-
-      // dragSpeedMultiplier: 1, // omit to disable
-
-      // for type object only
-      // allowedPluginIds: ["Sprite", "<world>"],
-
-      // for type link only
-      // linkCallback: function(instOrObj) {},
-      // linkText: "Link Text",
-      // callbackType:
-      //   "for-each-instance"
-      //   "once-for-type"
-
-      // for type info only
-      // infoCallback: function(inst) {},
-
-      // for type projectfile only (plugins only, Addon SDK v2, r426+)
-      // A dropdown list from which any project file in the project can be chosen.
-      // The property value at runtime is a relative path to fetch the project file from.
-      // filter: ".txt", // optional: filter list by file extension (e.g., ".txt" to only list .txt files)
+      minValue: 0,
     },
-    name: "Property Name",
-    desc: "Property Description",
-  }
-  */
+    name: "Gamepad Index",
+    desc: "Connected gamepad index to poll.",
+  },
+  {
+    type: PROPERTY_TYPE.TEXT,
+    id: "touchObject",
+    options: {
+      initialValue: "Touch",
+    },
+    name: "Touch Object",
+    desc: "Runtime object name for the C3 Touch object.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "debugMode",
+    options: {
+      initialValue: false,
+    },
+    name: "Debug Mode",
+    desc: "Log focus and routing events to the browser console.",
+  },
 ];

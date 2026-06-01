@@ -1,117 +1,468 @@
 {
   "languageTag": "en-US",
-  "fileDescription": "Strings for sample_addon.",
+  "fileDescription": "Strings for salmanshh_uiforge.",
   "text": {
     "plugins": {
-      "sample_addon": {
-        "name": "Sample Addon",
-        "description": "Description",
+      "salmanshh_uiforge": {
+        "name": "UIForge ",
+        "description": "Input Mode & Automated Focus Router",
         "help-url": "https://www.construct.net",
         "aceCategories": {
-          "Ace_Folders_In_Category_Folder": "Ace_Folders_In_Category_Folder",
-          "Aces_Files_In_Category_Folder": "Aces_Files_In_Category_Folder",
-          "Aces_In_Single_File": "Aces_In_Single_File"
+          "Focus_Groups": "Focus Groups",
+          "Focus_Management": "Focus",
+          "Hotkeys": "Hotkeys",
+          "Manual_Override": "Manual Override"
         },
-        "properties": {},
+        "properties": {
+          "autoSyncUIDirector": {
+            "name": "Auto-Sync UIDirector",
+            "desc": "Polls UIDirector LastChangedLayer/State each tick and auto-pushes/pops focus groups."
+          },
+          "autoLayerGrouping": {
+            "name": "Auto Layer Grouping",
+            "desc": "If focusGroup is blank, use the instance C3 layer name as the focus group."
+          },
+          "gamepadAutoPoll": {
+            "name": "Gamepad Auto-Poll",
+            "desc": "Reads gamepad input every tick for navigation, confirm, and back."
+          },
+          "touchAutoPoll": {
+            "name": "Touch Auto-Poll",
+            "desc": "Reads touch/mouse state for mode switching and hover simulation."
+          },
+          "confirmButton": {
+            "name": "Confirm Button",
+            "desc": "Gamepad button name that activates the focused element."
+          },
+          "autoBack": {
+            "name": "Auto Back",
+            "desc": "On back input, fire OnBackRequested then call UIDirector._goBack() when available."
+          },
+          "backButton": {
+            "name": "Back Button",
+            "desc": "Gamepad button name used for back navigation."
+          },
+          "backKey": {
+            "name": "Back Key",
+            "desc": "Keyboard key used for back navigation."
+          },
+          "navigationMode": {
+            "name": "Navigation Mode",
+            "desc": "Spatial chooses nearest in direction. Ordered follows focus order.",
+            "items": {
+              "spatial": "Spatial",
+              "ordered": "Ordered"
+            }
+          },
+          "spatialBias": {
+            "name": "Spatial Bias",
+            "desc": "Penalty multiplier for perpendicular offset during spatial navigation."
+          },
+          "autoFocusFirst": {
+            "name": "Auto-Focus First",
+            "desc": "Focus the lowest-order enabled element when a group is pushed."
+          },
+          "wrapNavigation": {
+            "name": "Wrap Navigation",
+            "desc": "When no forward candidate exists, wrap to start/end."
+          },
+          "repeatDelayMs": {
+            "name": "Repeat Delay (ms)",
+            "desc": "Hold delay before gamepad analog navigation auto-repeat begins."
+          },
+          "repeatRateMs": {
+            "name": "Repeat Rate (ms)",
+            "desc": "Time between repeated navigation moves while held."
+          },
+          "gamepadDeadzone": {
+            "name": "Gamepad Deadzone",
+            "desc": "Stick input below this magnitude is ignored."
+          },
+          "uidirectorObject": {
+            "name": "UIDirector Object",
+            "desc": "Runtime object name used to locate UIDirector."
+          },
+          "gamepadObject": {
+            "name": "Gamepad Object",
+            "desc": "Runtime object name for the C3 Gamepad object."
+          },
+          "gamepadIndex": {
+            "name": "Gamepad Index",
+            "desc": "Connected gamepad index to poll."
+          },
+          "touchObject": {
+            "name": "Touch Object",
+            "desc": "Runtime object name for the C3 Touch object."
+          },
+          "debugMode": {
+            "name": "Debug Mode",
+            "desc": "Log focus and routing events to the browser console."
+          }
+        },
         "actions": {
-          "ActionCombo": {
-            "list-name": "Sample Action Combo",
-            "display-text": "Sample Action Combo {0}",
-            "description": "This is a sample action",
+          "ClearFocusStack": {
+            "list-name": "Clear stack",
+            "display-text": "Clear focus stack",
+            "description": "Clear all pushed focus groups.",
+            "params": {}
+          },
+          "PopFocusGroup": {
+            "list-name": "Pop group",
+            "display-text": "Pop focus group",
+            "description": "Pop the current focus group.",
+            "params": {}
+          },
+          "PushFocusGroup": {
+            "list-name": "Push group",
+            "display-text": "Push focus group {0}",
+            "description": "Push a focus group on top of the stack.",
             "params": {
-              "param1": {
-                "name": "Param1",
-                "desc": "This is a sample param",
+              "groupName": {
+                "name": "Group",
+                "desc": "Focus group name."
+              }
+            }
+          },
+          "RegisterFocusable": {
+            "list-name": "Register element",
+            "display-text": "Register {0} in group {1} at order {2}",
+            "description": "Register a focusable UID in a group and order.",
+            "params": {
+              "uid": {
+                "name": "UID",
+                "desc": "Instance UID."
+              },
+              "groupName": {
+                "name": "Group",
+                "desc": "Focus group name."
+              },
+              "order": {
+                "name": "Order",
+                "desc": "Focus order value."
+              }
+            }
+          },
+          "UnregisterFocusable": {
+            "list-name": "Unregister element",
+            "display-text": "Unregister {0} from focus",
+            "description": "Unregister a focusable UID from all groups.",
+            "params": {
+              "uid": {
+                "name": "UID",
+                "desc": "Instance UID."
+              }
+            }
+          },
+          "ClearFocus": {
+            "list-name": "Clear focus",
+            "display-text": "Clear focus",
+            "description": "Clear the currently focused element.",
+            "params": {}
+          },
+          "MoveFocusInDirection": {
+            "list-name": "Move focus",
+            "display-text": "Move focus {0}",
+            "description": "Move focus in the given direction.",
+            "params": {
+              "direction": {
+                "name": "Direction",
+                "desc": "Navigation direction.",
                 "items": {
-                  "test": "test",
-                  "test2": "test2"
+                  "up": "Up",
+                  "down": "Down",
+                  "left": "Left",
+                  "right": "Right"
                 }
               }
             }
           },
-          "Action": {
-            "list-name": "Sample Action",
-            "display-text": "Sample Action {0}",
-            "description": "This is a sample action",
+          "SetFocus": {
+            "list-name": "Set focus",
+            "display-text": "Set focus to {0}",
+            "description": "Set focused element by UID.",
             "params": {
-              "param1": {
-                "name": "Param1",
-                "desc": "This is a sample param"
+              "uid": {
+                "name": "UID",
+                "desc": "Element UID."
               }
             }
           },
-          "AsyncAction": {
-            "list-name": "Sample Action Async",
-            "display-text": "Sample Action Async",
-            "description": "This is a sample action",
+          "RegisterHotkey": {
+            "list-name": "Register hotkey",
+            "display-text": "Register key {0} btn {1} as {2} in {3}",
+            "description": "Register a keyboard/gamepad hotkey for a focus group.",
+            "params": {
+              "key": {
+                "name": "Key",
+                "desc": "Keyboard key."
+              },
+              "gamepadBtn": {
+                "name": "Gamepad button",
+                "desc": "Gamepad button name."
+              },
+              "hotkeyId": {
+                "name": "Hotkey ID",
+                "desc": "Hotkey identifier."
+              },
+              "groupName": {
+                "name": "Group",
+                "desc": "Focus group where the hotkey is active."
+              }
+            }
+          },
+          "UnregisterHotkey": {
+            "list-name": "Unregister hotkey",
+            "display-text": "Unregister hotkey {0}",
+            "description": "Unregister a hotkey by ID.",
+            "params": {
+              "hotkeyId": {
+                "name": "Hotkey ID",
+                "desc": "Hotkey identifier."
+              }
+            }
+          },
+          "CancelBack": {
+            "list-name": "Cancel back",
+            "display-text": "Cancel back navigation",
+            "description": "Cancel automatic back handling inside OnBackRequested.",
             "params": {}
           },
-          "SampleAction": {
-            "list-name": "Sample Action",
-            "display-text": "Sample Action {0}",
-            "description": "This is a sample action",
+          "ForceInputMode": {
+            "list-name": "Force input mode",
+            "display-text": "Force input mode to {0}",
+            "description": "Force active input mode.",
             "params": {
-              "param1": {
-                "name": "Param1",
-                "desc": "This is a sample param"
+              "mode": {
+                "name": "Mode",
+                "desc": "Input mode.",
+                "items": {
+                  "mouse_keyboard": "Mouse/Keyboard",
+                  "gamepad": "Gamepad",
+                  "touch": "Touch"
+                }
+              }
+            }
+          },
+          "NotifyAnalogAxis": {
+            "list-name": "Notify analog axis",
+            "display-text": "Notify analog axis X {0} Y {1}",
+            "description": "Manual override input: analog axis values.",
+            "params": {
+              "axisX": {
+                "name": "Axis X",
+                "desc": "Horizontal axis value."
+              },
+              "axisY": {
+                "name": "Axis Y",
+                "desc": "Vertical axis value."
+              }
+            }
+          },
+          "NotifyGamepadButtonPressed": {
+            "list-name": "Notify btn pressed",
+            "display-text": "Notify gamepad button {0} pressed",
+            "description": "Manual override input: gamepad button pressed.",
+            "params": {
+              "button": {
+                "name": "Button",
+                "desc": "Gamepad button name."
+              }
+            }
+          },
+          "NotifyGamepadButtonReleased": {
+            "list-name": "Notify btn released",
+            "display-text": "Notify gamepad button {0} released",
+            "description": "Manual override input: gamepad button released.",
+            "params": {
+              "button": {
+                "name": "Button",
+                "desc": "Gamepad button name."
+              }
+            }
+          },
+          "NotifyTouchEnd": {
+            "list-name": "Notify touch end",
+            "display-text": "Notify touch end id {0}",
+            "description": "Manual override input: touch end.",
+            "params": {
+              "touchId": {
+                "name": "Touch ID",
+                "desc": "Touch identifier."
+              }
+            }
+          },
+          "NotifyTouchStart": {
+            "list-name": "Notify touch start",
+            "display-text": "Notify touch start X {0} Y {1} id {2}",
+            "description": "Manual override input: touch start.",
+            "params": {
+              "touchX": {
+                "name": "Touch X",
+                "desc": "Touch X coordinate."
+              },
+              "touchY": {
+                "name": "Touch Y",
+                "desc": "Touch Y coordinate."
+              },
+              "touchId": {
+                "name": "Touch ID",
+                "desc": "Touch identifier."
               }
             }
           }
         },
         "conditions": {
-          "ConditionCombo": {
-            "list-name": "Sample Condition",
-            "display-text": "Sample Condition {0}",
-            "description": "This is a sample condition",
+          "IsFocusGroupActive": {
+            "list-name": "Is focus group active",
+            "display-text": "Focus group {0} is active",
+            "description": "True when the given group is currently at top of stack.",
             "params": {
-              "param1": {
-                "name": "Param1",
-                "desc": "This is a sample param",
+              "groupName": {
+                "name": "Group",
+                "desc": "Focus group name."
+              }
+            }
+          },
+          "IsFocusStackEmpty": {
+            "list-name": "Is focus stack empty",
+            "display-text": "Focus stack is empty",
+            "description": "True when no focus groups are pushed.",
+            "params": {}
+          },
+          "OnFocusGroupPopped": {
+            "list-name": "On focus group popped",
+            "display-text": "On focus group {0} popped",
+            "description": "Triggered after a focus group is popped.",
+            "params": {
+              "groupName": {
+                "name": "Group",
+                "desc": "Optional group name filter."
+              }
+            }
+          },
+          "OnFocusGroupPushed": {
+            "list-name": "On focus group pushed",
+            "display-text": "On focus group {0} pushed",
+            "description": "Triggered after a focus group is pushed.",
+            "params": {
+              "groupName": {
+                "name": "Group",
+                "desc": "Optional group name filter."
+              }
+            }
+          },
+          "IsElementFocused": {
+            "list-name": "Is element focused",
+            "display-text": "Element {0} is focused",
+            "description": "True if the given UID is currently focused.",
+            "params": {
+              "uid": {
+                "name": "UID",
+                "desc": "Element UID."
+              }
+            }
+          },
+          "OnFocusChanged": {
+            "list-name": "On focus changed",
+            "display-text": "On focus changed",
+            "description": "Triggered when focused UID changes or is cleared.",
+            "params": {}
+          },
+          "OnNavigationMoved": {
+            "list-name": "On navigation moved",
+            "display-text": "On navigation moved",
+            "description": "Triggered on each successful focus navigation move.",
+            "params": {}
+          },
+          "OnHotkeyPressed": {
+            "list-name": "On hotkey pressed",
+            "display-text": "On hotkey {0} pressed",
+            "description": "Triggered when a registered hotkey fires.",
+            "params": {
+              "hotkeyId": {
+                "name": "Hotkey ID",
+                "desc": "Optional hotkey ID filter."
+              }
+            }
+          },
+          "IsInInputMode": {
+            "list-name": "Is in input mode",
+            "display-text": "Input mode is {0}",
+            "description": "True if current input mode matches.",
+            "params": {
+              "mode": {
+                "name": "Mode",
+                "desc": "Input mode.",
                 "items": {
-                  "TRUE": "True",
-                  "FALSE": "False"
+                  "mouse_keyboard": "Mouse/Keyboard",
+                  "gamepad": "Gamepad",
+                  "touch": "Touch"
                 }
               }
             }
           },
-          "Condition": {
-            "list-name": "Sample Condition",
-            "display-text": "Sample Condition {0}",
-            "description": "This is a sample condition",
-            "params": {
-              "param1": {
-                "name": "Param1",
-                "desc": "This is a sample param"
-              }
-            }
-          },
-          "Trigger": {
-            "list-name": "Sample Trigger",
-            "display-text": "Sample Trigger",
-            "description": "This is a sample trigger",
+          "OnBackRequested": {
+            "list-name": "On back requested",
+            "display-text": "On back requested",
+            "description": "Triggered before automatic back behavior is applied.",
             "params": {}
           },
-          "SampleCondition": {
-            "list-name": "Sample Condition",
-            "display-text": "Sample Condition",
-            "description": "This is a sample condition",
+          "OnInputModeChanged": {
+            "list-name": "On input mode changed",
+            "display-text": "On input mode changed",
+            "description": "Triggered when active input mode changes.",
             "params": {}
           }
         },
         "expressions": {
-          "Expression2": {
-            "translated-name": "Expression2",
-            "description": "Sample Expression",
+          "ActiveGroupName": {
+            "translated-name": "ActiveGroupName",
+            "description": "Current active focus group name, or empty string.",
             "params": {}
           },
-          "Expression": {
-            "translated-name": "Expression",
-            "description": "Sample Expression",
+          "FocusStackDepth": {
+            "translated-name": "FocusStackDepth",
+            "description": "Current focus stack depth.",
             "params": {}
           },
-          "SampleExpression": {
-            "translated-name": "SampleExpression",
-            "description": "This is a sample expression",
+          "PoppedGroupName": {
+            "translated-name": "PoppedGroupName",
+            "description": "Last popped group name.",
+            "params": {}
+          },
+          "FocusedUID": {
+            "translated-name": "FocusedUID",
+            "description": "Current focused element UID, or -1.",
+            "params": {}
+          },
+          "NavDirection": {
+            "translated-name": "NavDirection",
+            "description": "Last navigation direction: up, down, left, or right.",
+            "params": {}
+          },
+          "PreviousFocusUID": {
+            "translated-name": "PreviousFocusUID",
+            "description": "Previous focused UID before the last focus change.",
+            "params": {}
+          },
+          "ActiveHotkeyID": {
+            "translated-name": "ActiveHotkeyID",
+            "description": "Hotkey ID that most recently triggered.",
+            "params": {}
+          },
+          "BackSource": {
+            "translated-name": "BackSource",
+            "description": "Source of the most recent back request: gamepad or keyboard.",
+            "params": {}
+          },
+          "InputMode": {
+            "translated-name": "InputMode",
+            "description": "Current input mode: mouse_keyboard, gamepad, or touch.",
+            "params": {}
+          },
+          "PreviousInputMode": {
+            "translated-name": "PreviousInputMode",
+            "description": "Previous input mode before the last change.",
             "params": {}
           }
         }
