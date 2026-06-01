@@ -343,6 +343,12 @@ Event: On start of layout
 | Cancel back | Cancels auto back behavior for current back request. |
 | Force input mode | Forces input mode to mouse/keyboard, gamepad, or touch. |
 
+### Config
+| Action | Description |
+|---|---|
+| Set input bindings | Updates confirm, back button, and back key bindings at runtime. |
+| Set nav timing | Updates repeat delay, repeat rate, and gamepad deadzone at runtime. |
+
 ## Conditions Reference
 | Condition | Description |
 |---|---|

@@ -18,9 +18,13 @@ const GAMEPAD_BUTTON_INDEX = {
   l3: 10,
   r3: 11,
   up: 12,
+  dpad_up: 12,
   down: 13,
+  dpad_down: 13,
   left: 14,
+  dpad_left: 14,
   right: 15,
+  dpad_right: 15,
 };
 
 export default function (parentClass) {
@@ -56,6 +60,13 @@ export default function (parentClass) {
       this._debugMode = !!properties[19];
       this._keyboardObjectName = "Keyboard";
       this._mouseObjectName = "Mouse";
+
+      // Object-type adapters for plugins that expose global interfaces (Gamepad/Touch).
+      this._gamepadObjectTypeRef = null;
+      this._gamepadEventPads = null;
+      this._gamepadAddonDeadZone = null;
+      this._onGamepadInputUpdate = null;
+      this._onGamepadDisconnected = null;
 
       // Focus state and registration cache.
       this._focusGroups = new Map();
@@ -111,6 +122,7 @@ export default function (parentClass) {
 
     onCreate() {
       this._uidirectorSynced = false;
+      this._bindGamepadObjectEvents();
     }
 
     _tick() {
@@ -146,6 +158,7 @@ export default function (parentClass) {
     }
 
     _release() {
+      this._unbindGamepadObjectEvents();
       super._release();
       this._focusGroups.clear();
       this._focusStack.length = 0;
@@ -198,7 +211,7 @@ export default function (parentClass) {
       for (const [hotkeyId, data] of o.hotkeys ?? []) {
         this._hotkeys.set(String(hotkeyId), {
           key: String(data?.key ?? ""),
-          gamepadBtn: this._normalizeButtonName(data?.gamepadBtn, ""),
+          gamepadBtn: this._normalizeGamepadBindingName(data?.gamepadBtn, ""),
           groupName: String(data?.groupName ?? ""),
         });
       }
@@ -216,6 +229,15 @@ export default function (parentClass) {
     _normalizeButtonName(value, fallback) {
       const normalized = String(value ?? fallback).trim().toLowerCase();
       return normalized || fallback;
+    }
+
+    _normalizeGamepadBindingName(value, fallback) {
+      const b = this._normalizeButtonName(value, fallback);
+      if (b === "dpad_up") return "up";
+      if (b === "dpad_down") return "down";
+      if (b === "dpad_left") return "left";
+      if (b === "dpad_right") return "right";
+      return b;
     }
 
     _normalizeInputMode(mode) {
@@ -349,9 +371,13 @@ export default function (parentClass) {
     }
 
     _directionFromAxis(x, y) {
+      return this._directionFromAxisWithDeadzone(x, y, this._gamepadDeadzone);
+    }
+
+    _directionFromAxisWithDeadzone(x, y, deadzone) {
       const ax = Math.abs(x);
       const ay = Math.abs(y);
-      if (ax < this._gamepadDeadzone && ay < this._gamepadDeadzone) {
+      if (ax < deadzone && ay < deadzone) {
         return "";
       }
 
@@ -517,6 +543,10 @@ export default function (parentClass) {
       activatable?._activate();
     }
 
+    _resolveObjectType(objectName) {
+      return this.runtime.objects?.[objectName] ?? null;
+    }
+
     _resolveObjectInstance(objectName) {
       const type = this.runtime.objects?.[objectName];
       if (!type || typeof type.getAllInstances !== "function") {
@@ -540,6 +570,82 @@ export default function (parentClass) {
       }
 
       return instance[key] ?? "";
+    }
+
+    _extractEventPayload(eventLike) {
+      if (!eventLike) {
+        return null;
+      }
+      return eventLike.detail ?? eventLike;
+    }
+
+    _updateGamepadAddonDeadzone(gamepadType) {
+      if (!gamepadType) {
+        return;
+      }
+
+      const dz = this._toNumber(gamepadType.deadZone, Number.NaN);
+      if (Number.isFinite(dz)) {
+        this._gamepadAddonDeadZone = dz;
+      }
+    }
+
+    _ensureGamepadObjectBinding() {
+      const gamepadType = this._resolveObjectType(this._gamepadObjectName);
+      if (gamepadType === this._gamepadObjectTypeRef) {
+        this._updateGamepadAddonDeadzone(gamepadType);
+        return gamepadType;
+      }
+
+      this._unbindGamepadObjectEvents();
+
+      if (!gamepadType) {
+        return null;
+      }
+
+      this._gamepadObjectTypeRef = gamepadType;
+      this._updateGamepadAddonDeadzone(gamepadType);
+
+      if (typeof gamepadType.addEventListener !== "function") {
+        return gamepadType;
+      }
+
+      this._onGamepadInputUpdate = (eventLike) => {
+        const payload = this._extractEventPayload(eventLike);
+        if (Array.isArray(payload?.gamepads)) {
+          this._gamepadEventPads = payload.gamepads;
+        }
+      };
+
+      this._onGamepadDisconnected = () => {
+        this._gamepadEventPads = null;
+      };
+
+      gamepadType.addEventListener("gamepadinputupdate", this._onGamepadInputUpdate);
+      gamepadType.addEventListener("gamepaddisconnected", this._onGamepadDisconnected);
+
+      return gamepadType;
+    }
+
+    _bindGamepadObjectEvents() {
+      this._ensureGamepadObjectBinding();
+    }
+
+    _unbindGamepadObjectEvents() {
+      const gamepadType = this._gamepadObjectTypeRef;
+      if (gamepadType && typeof gamepadType.removeEventListener === "function") {
+        if (this._onGamepadInputUpdate) {
+          gamepadType.removeEventListener("gamepadinputupdate", this._onGamepadInputUpdate);
+        }
+        if (this._onGamepadDisconnected) {
+          gamepadType.removeEventListener("gamepaddisconnected", this._onGamepadDisconnected);
+        }
+      }
+
+      this._onGamepadInputUpdate = null;
+      this._onGamepadDisconnected = null;
+      this._gamepadObjectTypeRef = null;
+      this._gamepadEventPads = null;
     }
 
     _pollUIDirector() {
@@ -610,6 +716,14 @@ export default function (parentClass) {
       };
     }
 
+    _snapshotFromGamepadObjectEvents() {
+      if (!Array.isArray(this._gamepadEventPads)) {
+        return null;
+      }
+
+      return this._normalizeWebGamepadSnapshot(this._gamepadEventPads[this._gamepadIndex]);
+    }
+
     _snapshotFromRuntimeGamepads() {
       const pads = this.runtime?.gamepads;
       if (!Array.isArray(pads)) {
@@ -620,7 +734,7 @@ export default function (parentClass) {
     }
 
     _snapshotFromGamepadObject() {
-      const gamepadObj = this._resolveObjectInstance(this._gamepadObjectName);
+      const gamepadObj = this._resolveObjectType(this._gamepadObjectName);
       if (!gamepadObj) {
         return null;
       }
@@ -664,10 +778,20 @@ export default function (parentClass) {
       // Priority order: runtime-managed gamepads -> configured Gamepad object -> browser fallback.
       // This keeps behavior aligned with Construct's input layer when available.
       return (
+        this._snapshotFromGamepadObjectEvents() ||
         this._snapshotFromRuntimeGamepads() ||
         this._snapshotFromGamepadObject() ||
         this._snapshotFromNavigatorFallback()
       );
+    }
+
+    _getEffectiveGamepadDeadzone() {
+      const addonDeadzone = this._toNumber(this._gamepadAddonDeadZone, Number.NaN);
+      if (Number.isFinite(addonDeadzone)) {
+        // Respect both addon-level dead zone and plugin-level dead zone settings.
+        return Math.max(this._gamepadDeadzone, addonDeadzone);
+      }
+      return this._gamepadDeadzone;
     }
 
     _snapshotFromRuntimeKeyboard() {
@@ -815,6 +939,14 @@ export default function (parentClass) {
       };
     }
 
+    _snapshotFromTouchObjectType() {
+      const touchType = this._resolveObjectType(this._touchObjectName);
+      if (!touchType) {
+        return null;
+      }
+      return this._extractTouchSnapshot(touchType);
+    }
+
     _snapshotFromRuntimeTouch() {
       const touch = this.runtime?.touch;
       const snapshot = this._extractTouchSnapshot(touch);
@@ -832,16 +964,16 @@ export default function (parentClass) {
 
     _snapshotFromTouchObject() {
       const touchObj = this._resolveObjectInstance(this._touchObjectName);
-      const snapshot = this._extractTouchSnapshot(touchObj);
-      if (!snapshot) {
-        return null;
-      }
-      return snapshot;
+      return this._extractTouchSnapshot(touchObj);
     }
 
     _getTouchSnapshot() {
-      // Prefer runtime touch, then configured Touch object.
-      return this._snapshotFromRuntimeTouch() || this._snapshotFromTouchObject();
+      // Prefer runtime touch, then Touch object-type interface, then instance fallback.
+      return (
+        this._snapshotFromRuntimeTouch() ||
+        this._snapshotFromTouchObjectType() ||
+        this._snapshotFromTouchObject()
+      );
     }
 
     _onTouchStartEdge(count) {
@@ -857,6 +989,8 @@ export default function (parentClass) {
     }
 
     _pollGamepad() {
+      this._ensureGamepadObjectBinding();
+
       const snapshot = this._getGamepadSnapshot();
       if (!snapshot) {
         this._setHeldDirection("");
@@ -910,7 +1044,8 @@ export default function (parentClass) {
       } else {
         const axisX = this._toNumber(snapshot.axes?.[0], 0);
         const axisY = this._toNumber(snapshot.axes?.[1], 0);
-        const axisDirection = this._directionFromAxis(axisX, axisY);
+        const deadzone = this._getEffectiveGamepadDeadzone();
+        const axisDirection = this._directionFromAxisWithDeadzone(axisX, axisY, deadzone);
         this._axisX = axisX;
         this._axisY = axisY;
 
@@ -930,7 +1065,7 @@ export default function (parentClass) {
 
     _pollHotkeysFromGamepad(justPressed) {
       for (const [hotkeyId, def] of this._hotkeys.entries()) {
-        if (def.groupName && def.groupName !== this._activeGroupName) {
+        if (!this._isHotkeyInActiveGroup(def.groupName)) {
           continue;
         }
         if (!def.gamepadBtn) {
@@ -942,6 +1077,10 @@ export default function (parentClass) {
           this._trigger("OnHotkeyPressed");
         }
       }
+    }
+
+    _isHotkeyInActiveGroup(groupName) {
+      return !groupName || groupName === this._activeGroupName;
     }
 
     _pollKeyboard() {
@@ -968,7 +1107,7 @@ export default function (parentClass) {
         if (!def.key) {
           continue;
         }
-        if (def.groupName && def.groupName !== this._activeGroupName) {
+        if (!this._isHotkeyInActiveGroup(def.groupName)) {
           continue;
         }
 
@@ -1017,6 +1156,15 @@ export default function (parentClass) {
       }
 
       this._mouseAnyDownPrev = mouse.anyDown;
+    }
+
+    _applyAutoFocusPolicy() {
+      if (this._autoFocusFirst) {
+        const entries = this._getActiveGroupEntries();
+        this._setFocusInternal(entries[0]?.uid ?? -1);
+        return;
+      }
+      this._ensureValidFocus();
     }
 
     _pollTouch() {
@@ -1156,12 +1304,7 @@ export default function (parentClass) {
       this._activeGroupName = name;
       this._debug("group push", name);
 
-      if (this._autoFocusFirst) {
-        const entries = this._getActiveGroupEntries();
-        this._setFocusInternal(entries[0]?.uid ?? -1);
-      } else {
-        this._ensureValidFocus();
-      }
+      this._applyAutoFocusPolicy();
 
       this._trigger("OnFocusGroupPushed");
     }
@@ -1175,12 +1318,7 @@ export default function (parentClass) {
       this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
       this._debug("group pop", this._poppedGroupName);
 
-      if (this._autoFocusFirst) {
-        const entries = this._getActiveGroupEntries();
-        this._setFocusInternal(entries[0]?.uid ?? -1);
-      } else {
-        this._ensureValidFocus();
-      }
+      this._applyAutoFocusPolicy();
 
       this._trigger("OnFocusGroupPopped");
     }
@@ -1206,7 +1344,7 @@ export default function (parentClass) {
       }
       this._hotkeys.set(idKey, {
         key: String(key ?? "").trim(),
-        gamepadBtn: this._normalizeButtonName(gamepadBtn, ""),
+        gamepadBtn: this._normalizeGamepadBindingName(gamepadBtn, ""),
         groupName: String(groupName ?? "").trim(),
       });
     }
@@ -1220,7 +1358,7 @@ export default function (parentClass) {
         return;
       }
 
-      const b = this._normalizeButtonName(button, "");
+      const b = this._normalizeGamepadBindingName(button, "");
       if (!b) {
         return;
       }
@@ -1240,7 +1378,7 @@ export default function (parentClass) {
       }
 
       for (const [hotkeyId, def] of this._hotkeys.entries()) {
-        if (def.groupName && def.groupName !== this._activeGroupName) {
+        if (!this._isHotkeyInActiveGroup(def.groupName)) {
           continue;
         }
         if (def.gamepadBtn === b) {
@@ -1255,7 +1393,7 @@ export default function (parentClass) {
         return;
       }
 
-      const b = this._normalizeButtonName(button, "");
+      const b = this._normalizeGamepadBindingName(button, "");
       this._pressedButtons.delete(b);
       if (this._heldDirection === b) {
         this._setHeldDirection("");
@@ -1270,7 +1408,11 @@ export default function (parentClass) {
       this._axisX = this._toNumber(axisX, 0);
       this._axisY = this._toNumber(axisY, 0);
 
-      const direction = this._directionFromAxis(this._axisX, this._axisY);
+      const direction = this._directionFromAxisWithDeadzone(
+        this._axisX,
+        this._axisY,
+        this._getEffectiveGamepadDeadzone()
+      );
       if (direction) {
         this._setInputMode("gamepad");
         if (direction !== this._heldDirection) {
@@ -1286,6 +1428,10 @@ export default function (parentClass) {
       if (this._touchAutoPoll) {
         return;
       }
+      if (this._touchCountPrev <= 0) {
+        this._onTouchStartEdge(1);
+      }
+      this._touchCountPrev = 1;
       this._setInputMode("touch");
     }
 
@@ -1293,7 +1439,31 @@ export default function (parentClass) {
       if (this._touchAutoPoll) {
         return;
       }
+      if (this._touchCountPrev > 0) {
+        this._onTouchEndEdge();
+      }
+      this._touchCountPrev = 0;
       this._setInputMode("mouse_keyboard");
+    }
+
+    _setInputBindings(confirmBtn, backBtn, backKey) {
+      this._confirmButton = this._normalizeGamepadBindingName(confirmBtn, this._confirmButton);
+      this._backButton = this._normalizeGamepadBindingName(backBtn, this._backButton);
+      this._backKey = String(backKey ?? this._backKey);
+      this._debug(
+        "bindings",
+        `confirm=${this._confirmButton} back=${this._backButton} key=${this._backKey}`
+      );
+    }
+
+    _setNavTiming(delayMs, rateMs, deadzone) {
+      this._repeatDelayMs = Math.max(0, this._toNumber(delayMs, this._repeatDelayMs));
+      this._repeatRateMs = Math.max(1, this._toNumber(rateMs, this._repeatRateMs));
+      this._gamepadDeadzone = Math.max(0, this._toNumber(deadzone, this._gamepadDeadzone));
+      this._debug(
+        "nav timing",
+        `delay=${this._repeatDelayMs} rate=${this._repeatRateMs} deadzone=${this._gamepadDeadzone}`
+      );
     }
 
     _cancelBack() {

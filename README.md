@@ -1,9 +1,9 @@
 <img src="./src/icon.svg" width="100" /><br>
 # UIForge 
 <i>Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.</i> <br>
-### Version 1.0.0.1
+### Version 1.0.1.0
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.0.0.1.c3addon/salmanshh_uiforge-1.0.0.1.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.0.1.0.c3addon/salmanshh_uiforge-1.0.1.0.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases) </sub> <br>
 
@@ -66,6 +66,8 @@ npm run dev
 ## Actions
 | Action | Description | Params
 | --- | --- | --- |
+| Set input bindings | Set confirm, back button, and back key bindings at runtime. | Confirm button             *(string)* <br>Back button             *(string)* <br>Back key             *(string)* <br> |
+| Set nav timing | Set repeat delay, repeat rate, and gamepad deadzone at runtime. | Repeat delay             *(number)* <br>Repeat rate             *(number)* <br>Deadzone             *(number)* <br> |
 | Clear stack | Clear all pushed focus groups. |  |
 | Pop group | Pop the current focus group. |  |
 | Push group | Push a focus group on top of the stack. | Group             *(string)* <br> |
@@ -120,6 +122,8 @@ npm run dev
 
 ---
 ## Changelog
+
+**1.0.1.0**
 
 **1.0.0.1**
 

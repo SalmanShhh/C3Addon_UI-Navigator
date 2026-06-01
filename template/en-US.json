@@ -8,6 +8,7 @@
         "description": "Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.",
         "help-url": "https://www.construct.net",
         "aceCategories": {
+          "Config": "Config",
           "Focus_Groups": "Focus Groups",
           "Focus_Management": "Focus",
           "Hotkeys": "Hotkeys",
@@ -100,6 +101,44 @@
           }
         },
         "actions": {
+          "SetInputBindings": {
+            "list-name": "Set input bindings",
+            "display-text": "Set confirm {0} back {1} back key {2}",
+            "description": "Set confirm, back button, and back key bindings at runtime.",
+            "params": {
+              "confirmBtn": {
+                "name": "Confirm button",
+                "desc": "Gamepad button used for confirm."
+              },
+              "backBtn": {
+                "name": "Back button",
+                "desc": "Gamepad button used for back."
+              },
+              "backKey": {
+                "name": "Back key",
+                "desc": "Keyboard key used for back."
+              }
+            }
+          },
+          "SetNavTiming": {
+            "list-name": "Set nav timing",
+            "display-text": "Set repeat delay {0} rate {1} deadzone {2}",
+            "description": "Set repeat delay, repeat rate, and gamepad deadzone at runtime.",
+            "params": {
+              "delayMs": {
+                "name": "Repeat delay",
+                "desc": "Delay in milliseconds before repeat starts."
+              },
+              "rateMs": {
+                "name": "Repeat rate",
+                "desc": "Interval in milliseconds between repeats."
+              },
+              "deadzone": {
+                "name": "Deadzone",
+                "desc": "Gamepad deadzone threshold."
+              }
+            }
+          },
           "ClearFocusStack": {
             "list-name": "Clear stack",
             "display-text": "Clear focus stack",

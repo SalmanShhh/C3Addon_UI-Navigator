@@ -43,6 +43,7 @@ export const aceCategories = {
   Focus_Groups: "Focus Groups",
   Hotkeys: "Hotkeys",
   Manual_Override: "Manual Override",
+  Config: "Config",
 };
 
 export const info = {
