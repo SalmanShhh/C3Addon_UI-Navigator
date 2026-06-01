@@ -14,7 +14,7 @@ export const minConstructVersion = undefined;
 export const author = "SalmanShh";
 export const website = "https://www.construct.net";
 export const documentation = "https://www.construct.net";
-export const description = "Input Mode & Automated Focus Router";
+export const description = "Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.";
 export const category = ADDON_CATEGORY.GENERAL;
 
 export const hasDomside = false;

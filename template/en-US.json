@@ -5,7 +5,7 @@
     "plugins": {
       "salmanshh_uiforge": {
         "name": "UIForge ",
-        "description": "Input Mode & Automated Focus Router",
+        "description": "Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.",
         "help-url": "https://www.construct.net",
         "aceCategories": {
           "Focus_Groups": "Focus Groups",
