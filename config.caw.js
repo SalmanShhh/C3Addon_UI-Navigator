@@ -91,15 +91,6 @@ export const info = {
 export const properties = [
   // --- Setup ---
   {
-    type: PROPERTY_TYPE.CHECK,
-    id: "enabled",
-    options: {
-      initialValue: true,
-    },
-    name: "Enabled",
-    desc: "When off, UIForge stops routing input. Toggle live with Set enabled.",
-  },
-  {
     type: PROPERTY_TYPE.COMBO,
     id: "navigation",
     options: {
@@ -199,5 +190,14 @@ export const properties = [
     },
     name: "Debug Mode",
     desc: "Expose UIForge state ($inputMode, $focusedUID, ...) in the C3 debugger and log routing events.",
+  },
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "enabled",
+    options: {
+      initialValue: true,
+    },
+    name: "Enabled",
+    desc: "When off, UIForge stops routing input. Toggle live with Set enabled.",
   },
 ];

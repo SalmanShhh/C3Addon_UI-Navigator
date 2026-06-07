@@ -106,7 +106,6 @@ Most projects only touch **Setup**. **Advanced** ships with working defaults. Co
 ### Setup
 | Property | Type | Default | Description |
 |---|---|---|---|
-| Enabled (`enabled`) | Boolean | `true` | When off, UIForge stops routing input. Toggle live with **Set enabled**. |
 | Navigation (`navigation`) | Combo | `Spatial` | `Spatial` picks the nearest element in the pressed direction; `Ordered` follows focus order. |
 | Wrap Around (`wrapAround`) | Boolean | `true` | Focus wraps from the last element back to the first. |
 | Focus First Automatically (`focusFirstAuto`) | Boolean | `true` | Focus the first element when a screen (focus group) opens. |
@@ -122,6 +121,7 @@ Most projects only touch **Setup**. **Advanced** ships with working defaults. Co
 | Gamepad Object (`gamepadObject`) | Text | `Gamepad` | Runtime object name for the Gamepad object. Change only if you renamed it. |
 | Touch Object (`touchObject`) | Text | `Touch` | Runtime object name for the Touch object. Change only if you renamed it. |
 | Debug Mode (`debugMode`) | Boolean | `false` | Show UIForge state in the C3 debugger and log routing events. |
+| Enabled (`enabled`) | Boolean | `true` | Sits at the bottom of the panel. When off, UIForge stops routing input. Toggle live with **Set enabled**. |
 
 ## 4. Focus and Navigation
 

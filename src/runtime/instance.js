@@ -35,21 +35,22 @@ export default function (parentClass) {
 
       // Property order mirrors config.caw.js (no value-less group/info/link
       // properties are used, so indices map 1:1).
-      // Setup: 0:enabled 1:navigation(combo) 2:wrapAround 3:focusFirstAuto
-      // Advanced: 4:followUIDirector 5:groupByLayer 6:pollGamepad 7:pollTouch
-      //           8:uidirectorObject 9:gamepadObject 10:touchObject 11:debugMode
-      this._enabled = !!properties[0];
-      this._navigationMode = this._combo(properties[1], ["spatial", "ordered"]);
-      this._wrapNavigation = !!properties[2];
-      this._autoFocusFirst = !!properties[3];
-      this._followUIDirector = !!properties[4];
-      this._autoLayerGrouping = !!properties[5];
-      this._gamepadAutoPoll = !!properties[6];
-      this._touchAutoPoll = !!properties[7];
-      this._uidirectorObjectName = String(properties[8] ?? "UIDirector");
-      this._gamepadObjectName = String(properties[9] ?? "Gamepad");
-      this._touchObjectName = String(properties[10] ?? "Touch");
-      this._debugMode = !!properties[11];
+      // Setup: 0:navigation(combo) 1:wrapAround 2:focusFirstAuto
+      // Advanced: 3:followUIDirector 4:groupByLayer 5:pollGamepad 6:pollTouch
+      //           7:uidirectorObject 8:gamepadObject 9:touchObject 10:debugMode
+      // Enabled lives at the bottom of the panel: 11:enabled
+      this._navigationMode = this._combo(properties[0], ["spatial", "ordered"]);
+      this._wrapNavigation = !!properties[1];
+      this._autoFocusFirst = !!properties[2];
+      this._followUIDirector = !!properties[3];
+      this._autoLayerGrouping = !!properties[4];
+      this._gamepadAutoPoll = !!properties[5];
+      this._touchAutoPoll = !!properties[6];
+      this._uidirectorObjectName = String(properties[7] ?? "UIDirector");
+      this._gamepadObjectName = String(properties[8] ?? "Gamepad");
+      this._touchObjectName = String(properties[9] ?? "Touch");
+      this._debugMode = !!properties[10];
+      this._enabled = !!properties[11];
 
       // Input bindings and nav feel ship with sensible defaults and are tuned at
       // runtime via Set input keys / Set nav feel rather than through properties.
