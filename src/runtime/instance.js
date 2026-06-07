@@ -33,31 +33,34 @@ export default function (parentClass) {
       super();
       const properties = this._getInitProperties();
 
-      // 0:autoSyncUIDirector 1:autoLayerGrouping 2:gamepadAutoPoll 3:touchAutoPoll
-      // 4:confirmButton 5:autoBack 6:backButton 7:backKey
-      // 8:navigationMode(combo index) 9:spatialBias 10:autoFocusFirst 11:wrapNavigation
-      // 12:repeatDelayMs 13:repeatRateMs 14:gamepadDeadzone
-      // 15:uidirectorObject 16:gamepadObject 17:gamepadIndex 18:touchObject 19:debugMode
-      this._autoSyncUIDirector = !!properties[0];
-      this._autoLayerGrouping = !!properties[1];
-      this._gamepadAutoPoll = !!properties[2];
-      this._touchAutoPoll = !!properties[3];
-      this._confirmButton = this._normalizeButtonName(properties[4], "a");
-      this._autoBack = !!properties[5];
-      this._backButton = this._normalizeButtonName(properties[6], "b");
-      this._backKey = String(properties[7] ?? "Escape");
-      this._navigationMode = this._combo(properties[8], ["spatial", "ordered"]);
-      this._spatialBias = this._toNumber(properties[9], 2.0);
-      this._autoFocusFirst = !!properties[10];
-      this._wrapNavigation = !!properties[11];
-      this._repeatDelayMs = this._toNumber(properties[12], 400);
-      this._repeatRateMs = this._toNumber(properties[13], 120);
-      this._gamepadDeadzone = this._toNumber(properties[14], 0.15);
-      this._uidirectorObjectName = String(properties[15] ?? "UIDirector");
-      this._gamepadObjectName = String(properties[16] ?? "Gamepad");
-      this._gamepadIndex = Math.max(0, Math.floor(this._toNumber(properties[17], 0)));
-      this._touchObjectName = String(properties[18] ?? "Touch");
-      this._debugMode = !!properties[19];
+      // Property order mirrors config.caw.js (no value-less group/info/link
+      // properties are used, so indices map 1:1).
+      // Setup: 0:enabled 1:navigation(combo) 2:wrapAround 3:focusFirstAuto
+      // Advanced: 4:followUIDirector 5:groupByLayer 6:pollGamepad 7:pollTouch
+      //           8:uidirectorObject 9:gamepadObject 10:touchObject 11:debugMode
+      this._enabled = !!properties[0];
+      this._navigationMode = this._combo(properties[1], ["spatial", "ordered"]);
+      this._wrapNavigation = !!properties[2];
+      this._autoFocusFirst = !!properties[3];
+      this._followUIDirector = !!properties[4];
+      this._autoLayerGrouping = !!properties[5];
+      this._gamepadAutoPoll = !!properties[6];
+      this._touchAutoPoll = !!properties[7];
+      this._uidirectorObjectName = String(properties[8] ?? "UIDirector");
+      this._gamepadObjectName = String(properties[9] ?? "Gamepad");
+      this._touchObjectName = String(properties[10] ?? "Touch");
+      this._debugMode = !!properties[11];
+
+      // Input bindings and nav feel ship with sensible defaults and are tuned at
+      // runtime via Set input keys / Set nav feel rather than through properties.
+      this._confirmButton = "a";
+      this._backButton = "b";
+      this._backKey = "Escape";
+      this._repeatDelayMs = 400;
+      this._repeatRateMs = 120;
+      this._gamepadDeadzone = 0.15;
+      this._spatialBias = 2.0;
+      this._gamepadIndex = 0;
       this._keyboardObjectName = "Keyboard";
       this._mouseObjectName = "Mouse";
 
@@ -74,7 +77,7 @@ export default function (parentClass) {
       this._focusedUID = -1;
       this._previousFocusUID = -1;
       this._activeGroupName = "";
-      this._poppedGroupName = "";
+      this._previousGroupName = "";
 
       // Input mode transition state.
       this._inputMode = "mouse_keyboard";
@@ -128,8 +131,16 @@ export default function (parentClass) {
     _tick() {
       this._elapsedMs += this.runtime.dt * 1000;
 
-      if (this._autoSyncUIDirector) {
+      // Screen-following mirrors UIDirector's stack and is independent of input
+      // routing, so it keeps running even while UIForge is disabled.
+      if (this._followUIDirector) {
         this._pollUIDirector();
+      }
+
+      // When disabled, UIForge stops routing input entirely.
+      if (!this._enabled) {
+        this._setHeldDirection("");
+        return;
       }
 
       if (this._gamepadAutoPoll) {
@@ -145,7 +156,7 @@ export default function (parentClass) {
     }
 
     _tick2() {
-      if (!this._heldDirection) {
+      if (!this._enabled || !this._heldDirection) {
         return;
       }
 
@@ -180,6 +191,8 @@ export default function (parentClass) {
         focusStack: [...this._focusStack],
         focusedUID: this._focusedUID,
         previousFocusUID: this._previousFocusUID,
+        previousGroup: this._previousGroupName,
+        enabled: this._enabled,
         inputMode: this._inputMode,
         previousInputMode: this._previousInputMode,
         hotkeys: Array.from(this._hotkeys.entries()).map(([k, v]) => [k, { ...v }]),
@@ -202,8 +215,10 @@ export default function (parentClass) {
 
       this._focusStack = Array.isArray(o.focusStack) ? [...o.focusStack] : [];
       this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
+      this._previousGroupName = String(o.previousGroup ?? "");
       this._focusedUID = this._toNumber(o.focusedUID, -1);
       this._previousFocusUID = this._toNumber(o.previousFocusUID, -1);
+      this._enabled = o.enabled === undefined ? this._enabled : !!o.enabled;
       this._inputMode = this._normalizeInputMode(o.inputMode);
       this._previousInputMode = this._normalizeInputMode(o.previousInputMode);
 
@@ -310,7 +325,23 @@ export default function (parentClass) {
           ? layer.isSelfAndParentsVisible
           : !!layer.isVisible;
 
-      return isInteractive && isVisible;
+      if (!isInteractive || !isVisible) {
+        return false;
+      }
+
+      // Respect a focusable behavior's own disabled state, duck-typed via
+      // _isInteractive() so an individually disabled element is skipped even on
+      // an interactive layer. Renaming the behavior never breaks this.
+      const behavior = instance.behaviors
+        ? Object.values(instance.behaviors).find(
+            (b) => typeof b?._isInteractive === "function"
+          )
+        : null;
+      if (behavior && !behavior._isInteractive()) {
+        return false;
+      }
+
+      return true;
     }
 
     _setBehaviorFocused(uid, isFocused) {
@@ -1203,15 +1234,55 @@ export default function (parentClass) {
       this._backSource = source;
       this._trigger("OnBackRequested");
 
-      // Allow event sheets to intercept back before delegating to UIDirector.
-      if (this._cancelBackRequested || !this._autoBack) {
+      // Allow event sheets to intercept back (via Cancel back) before delegating.
+      if (this._cancelBackRequested) {
         return;
       }
 
+      this._invokeUIDirectorBack();
+    }
+
+    _invokeUIDirectorBack() {
       const uiDirector = this._resolveObjectInstance(this._uidirectorObjectName);
-      if (typeof uiDirector?._goBack === "function") {
-        uiDirector._goBack();
+      if (!uiDirector) {
+        return;
       }
+
+      // Respect UIDirector's own guard when it exposes the CanGoBack condition.
+      if (typeof uiDirector.CanGoBack === "function") {
+        try {
+          if (!uiDirector.CanGoBack()) {
+            return;
+          }
+        } catch (e) {
+          // Fall through and still attempt the action if the guard throws.
+        }
+      }
+
+      // Drive back-navigation through UIDirector's shipped public action surface,
+      // never a private method. Try the documented action names in order, with
+      // legacy fallbacks so navigation keeps working across UIDirector versions.
+      const candidates = [
+        "ReturnToPreviousScreen",
+        "GoBack",
+        "Return",
+        "Back",
+        "goBack",
+        "_goBack",
+      ];
+
+      for (const name of candidates) {
+        if (typeof uiDirector[name] === "function") {
+          try {
+            uiDirector[name]();
+          } catch (e) {
+            this._debug("uidirector back failed", name);
+          }
+          return;
+        }
+      }
+
+      this._debug("uidirector back", "no compatible action found");
     }
 
     _debug(topic, value) {
@@ -1300,13 +1371,14 @@ export default function (parentClass) {
         return;
       }
 
+      this._previousGroupName = this._activeGroupName;
       this._focusStack.push(name);
       this._activeGroupName = name;
-      this._debug("group push", name);
+      this._debug("group push", `${this._previousGroupName} -> ${name}`);
 
       this._applyAutoFocusPolicy();
 
-      this._trigger("OnFocusGroupPushed");
+      this._trigger("OnGroupChanged");
     }
 
     _popFocusGroup() {
@@ -1314,19 +1386,27 @@ export default function (parentClass) {
         return;
       }
 
-      this._poppedGroupName = this._focusStack.pop() ?? "";
+      this._previousGroupName = this._focusStack.pop() ?? "";
       this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
-      this._debug("group pop", this._poppedGroupName);
+      this._debug("group pop", `${this._previousGroupName} -> ${this._activeGroupName}`);
 
       this._applyAutoFocusPolicy();
 
-      this._trigger("OnFocusGroupPopped");
+      this._trigger("OnGroupChanged");
     }
 
     _clearFocusStack() {
+      const had = this._activeGroupName !== "" || this._focusStack.length > 0;
+      this._previousGroupName = this._activeGroupName;
       this._focusStack.length = 0;
       this._activeGroupName = "";
       this._setFocusInternal(-1);
+      this._debug("groups cleared", this._previousGroupName);
+
+      // Clearing collapses the stack to no active group; surface it as a change.
+      if (had) {
+        this._trigger("OnGroupChanged");
+      }
     }
 
     _registerFocusable(uid, groupName, order) {
@@ -1337,7 +1417,7 @@ export default function (parentClass) {
       this._unregister(uid);
     }
 
-    _registerHotkey(key, gamepadBtn, hotkeyId, groupName) {
+    _addHotkey(hotkeyId, key, gamepadBtn, groupName) {
       const idKey = String(hotkeyId ?? "").trim();
       if (!idKey) {
         return;
@@ -1347,10 +1427,38 @@ export default function (parentClass) {
         gamepadBtn: this._normalizeGamepadBindingName(gamepadBtn, ""),
         groupName: String(groupName ?? "").trim(),
       });
+      this._debug("hotkey added", idKey);
     }
 
-    _unregisterHotkey(hotkeyId) {
-      this._hotkeys.delete(String(hotkeyId ?? ""));
+    _removeHotkey(hotkeyId) {
+      this._hotkeys.delete(String(hotkeyId ?? "").trim());
+    }
+
+    // Manual input feed. Used when the matching auto-poll is off so event sheets
+    // (or other plugins) can drive UIForge. source: 0 Gamepad button, 1 Analog,
+    // 2 Touch. name/value are interpreted per source.
+    _notifyInput(source, name, value) {
+      const src = this._combo(source, ["gamepad_button", "analog", "touch"]);
+      const v = this._toNumber(value, 0);
+      const n = String(name ?? "").trim();
+
+      if (src === "gamepad_button") {
+        if (v > 0.5) {
+          this._notifyGamepadButtonPressed(n);
+        } else {
+          this._notifyGamepadButtonReleased(n);
+        }
+      } else if (src === "analog") {
+        this._notifyAnalogAxis(n, v);
+      } else if (src === "touch") {
+        const lower = n.toLowerCase();
+        const active = lower === "start" || (lower !== "end" && v > 0);
+        if (active) {
+          this._notifyTouchStart();
+        } else {
+          this._notifyTouchEnd();
+        }
+      }
     }
 
     _notifyGamepadButtonPressed(button) {
@@ -1400,13 +1508,19 @@ export default function (parentClass) {
       }
     }
 
-    _notifyAnalogAxis(axisX, axisY) {
+    // axisName picks which stick axis the value updates ("x" / "y"); the other
+    // axis keeps its last fed value so a diagonal can be built across two calls.
+    _notifyAnalogAxis(axisName, value) {
       if (this._gamepadAutoPoll) {
         return;
       }
 
-      this._axisX = this._toNumber(axisX, 0);
-      this._axisY = this._toNumber(axisY, 0);
+      const v = this._toNumber(value, 0);
+      if (String(axisName).toLowerCase().includes("y")) {
+        this._axisY = v;
+      } else {
+        this._axisX = v;
+      }
 
       const direction = this._directionFromAxisWithDeadzone(
         this._axisX,
@@ -1424,7 +1538,7 @@ export default function (parentClass) {
       }
     }
 
-    _notifyTouchStart(_touchX, _touchY, _touchId) {
+    _notifyTouchStart() {
       if (this._touchAutoPoll) {
         return;
       }
@@ -1435,7 +1549,7 @@ export default function (parentClass) {
       this._setInputMode("touch");
     }
 
-    _notifyTouchEnd(_touchId) {
+    _notifyTouchEnd() {
       if (this._touchAutoPoll) {
         return;
       }
@@ -1446,23 +1560,36 @@ export default function (parentClass) {
       this._setInputMode("mouse_keyboard");
     }
 
-    _setInputBindings(confirmBtn, backBtn, backKey) {
+    _setEnabled(enabled) {
+      const next = !!enabled;
+      if (next === this._enabled) {
+        return;
+      }
+      this._enabled = next;
+      if (!this._enabled) {
+        this._setHeldDirection("");
+      }
+      this._debug("enabled", this._enabled);
+    }
+
+    _setInputKeys(confirmBtn, backBtn, backKey) {
       this._confirmButton = this._normalizeGamepadBindingName(confirmBtn, this._confirmButton);
       this._backButton = this._normalizeGamepadBindingName(backBtn, this._backButton);
-      this._backKey = String(backKey ?? this._backKey);
+      this._backKey = String(backKey ?? this._backKey) || this._backKey;
       this._debug(
-        "bindings",
+        "input keys",
         `confirm=${this._confirmButton} back=${this._backButton} key=${this._backKey}`
       );
     }
 
-    _setNavTiming(delayMs, rateMs, deadzone) {
+    _setNavFeel(delayMs, rateMs, deadzone, spatialBias) {
       this._repeatDelayMs = Math.max(0, this._toNumber(delayMs, this._repeatDelayMs));
       this._repeatRateMs = Math.max(1, this._toNumber(rateMs, this._repeatRateMs));
       this._gamepadDeadzone = Math.max(0, this._toNumber(deadzone, this._gamepadDeadzone));
+      this._spatialBias = Math.max(0, this._toNumber(spatialBias, this._spatialBias));
       this._debug(
-        "nav timing",
-        `delay=${this._repeatDelayMs} rate=${this._repeatRateMs} deadzone=${this._gamepadDeadzone}`
+        "nav feel",
+        `delay=${this._repeatDelayMs} rate=${this._repeatRateMs} deadzone=${this._gamepadDeadzone} bias=${this._spatialBias}`
       );
     }
 
@@ -1472,6 +1599,10 @@ export default function (parentClass) {
 
     _forceInputMode(mode) {
       this._setInputMode(this._normalizeInputModeParam(mode));
+    }
+
+    _isEnabled() {
+      return this._enabled;
     }
 
     _isElementFocused(uid) {
@@ -1495,16 +1626,6 @@ export default function (parentClass) {
       return !filter || filter === this._activeHotkeyID;
     }
 
-    _onFocusGroupPushedFilter(groupName) {
-      const filter = String(groupName ?? "").trim();
-      return !filter || filter === this._activeGroupName;
-    }
-
-    _onFocusGroupPoppedFilter(groupName) {
-      const filter = String(groupName ?? "").trim();
-      return !filter || filter === this._poppedGroupName;
-    }
-
     _expFocusedUID() {
       return this._focusedUID;
     }
@@ -1525,8 +1646,8 @@ export default function (parentClass) {
       return this._activeGroupName;
     }
 
-    _expPoppedGroupName() {
-      return this._poppedGroupName;
+    _expPreviousGroup() {
+      return this._previousGroupName;
     }
 
     _expActiveHotkeyID() {
@@ -1554,11 +1675,9 @@ export default function (parentClass) {
             { name: "$inputMode", value: this._inputMode },
             { name: "$focusedUID", value: this._focusedUID },
             { name: "$activeGroup", value: this._activeGroupName },
-            { name: "$stackDepth", value: this._focusStack.length },
-            { name: "$gamepadAutoPoll", value: this._gamepadAutoPoll },
-            { name: "$touchAutoPoll", value: this._touchAutoPoll },
-            { name: "$autoLayerGrouping", value: this._autoLayerGrouping },
-            { name: "$uidirectorSynced", value: this._uidirectorSynced },
+            { name: "$groupDepth", value: this._focusStack.length },
+            { name: "$enabled", value: this._enabled },
+            { name: "$followingUIDirector", value: this._followUIDirector },
           ],
         },
       ];

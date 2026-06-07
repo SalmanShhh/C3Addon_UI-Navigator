@@ -1,13 +1,13 @@
 export const config = {
   listName: "On hotkey pressed",
   displayText: "On hotkey {0} pressed",
-  description: "Triggered when a registered hotkey fires.",
+  description: "Triggered when a registered hotkey fires. Leave the ID blank to match any hotkey.",
   isTrigger: true,
   params: [
     {
       id: "hotkeyId",
       name: "Hotkey ID",
-      desc: "Optional hotkey ID filter.",
+      desc: "Hotkey ID filter (blank = any).",
       type: "string",
       initialValue: '""',
     },

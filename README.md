@@ -1,9 +1,9 @@
 <img src="./src/icon.svg" width="100" /><br>
-# UIForge 
+# UIForge
 <i>Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.</i> <br>
-### Version 1.0.1.0
+### Version 1.1.0.0
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.0.1.0.c3addon/salmanshh_uiforge-1.0.1.0.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.1.0.0.c3addon/salmanshh_uiforge-1.1.0.0.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases) </sub> <br>
 
@@ -40,88 +40,79 @@ npm run dev
 ## Properties
 | Property Name | Description | Type |
 | --- | --- | --- |
-| Auto-Sync UIDirector | Polls UIDirector LastChangedLayer/State each tick and auto-pushes/pops focus groups. | check |
-| Auto Layer Grouping | If focusGroup is blank, use the instance C3 layer name as the focus group. | check |
-| Gamepad Auto-Poll | Reads gamepad input every tick for navigation, confirm, and back. | check |
-| Touch Auto-Poll | Reads touch/mouse state for mode switching and hover simulation. | check |
-| Confirm Button | Gamepad button name that activates the focused element. | text |
-| Auto Back | On back input, fire OnBackRequested then call UIDirector._goBack() when available. | check |
-| Back Button | Gamepad button name used for back navigation. | text |
-| Back Key | Keyboard key used for back navigation. | text |
-| Navigation Mode | Spatial chooses nearest in direction. Ordered follows focus order. | combo |
-| Spatial Bias | Penalty multiplier for perpendicular offset during spatial navigation. | float |
-| Auto-Focus First | Focus the lowest-order enabled element when a group is pushed. | check |
-| Wrap Navigation | When no forward candidate exists, wrap to start/end. | check |
-| Repeat Delay (ms) | Hold delay before gamepad analog navigation auto-repeat begins. | float |
-| Repeat Rate (ms) | Time between repeated navigation moves while held. | float |
-| Gamepad Deadzone | Stick input below this magnitude is ignored. | float |
-| UIDirector Object | Runtime object name used to locate UIDirector. | text |
-| Gamepad Object | Runtime object name for the C3 Gamepad object. | text |
-| Gamepad Index | Connected gamepad index to poll. | integer |
-| Touch Object | Runtime object name for the C3 Touch object. | text |
-| Debug Mode | Log focus and routing events to the browser console. | check |
+| Enabled | When off, UIForge stops routing input. Toggle live with Set enabled. | check |
+| Navigation | Spatial chooses the nearest element in the pressed direction. Ordered follows focus order. | combo |
+| Wrap Around | Focus wraps from the last element back to the first. | check |
+| Focus First Automatically | Focus the first element when a screen (focus group) opens. | check |
+| Follow UIDirector | Push/pop focus groups to match UIDirector's active screen. | check |
+| Group By Layer | Behaviors registered with a blank focus group use their C3 layer name. | check |
+| Poll Gamepad | Read the Gamepad object each tick for navigation, confirm, and back. | check |
+| Poll Touch | Read the Touch object each tick for input-mode switching. | check |
+| UIDirector Object | Runtime object name for UIDirector. Change only if you renamed it. | text |
+| Gamepad Object | Runtime object name for the C3 Gamepad object. Change only if you renamed it. | text |
+| Touch Object | Runtime object name for the C3 Touch object. Change only if you renamed it. | text |
+| Debug Mode | Expose UIForge state ($inputMode, $focusedUID, ...) in the C3 debugger and log routing events. | check |
 
 
 ---
 ## Actions
 | Action | Description | Params
 | --- | --- | --- |
-| Set input bindings | Set confirm, back button, and back key bindings at runtime. | Confirm button             *(string)* <br>Back button             *(string)* <br>Back key             *(string)* <br> |
-| Set nav timing | Set repeat delay, repeat rate, and gamepad deadzone at runtime. | Repeat delay             *(number)* <br>Repeat rate             *(number)* <br>Deadzone             *(number)* <br> |
-| Clear stack | Clear all pushed focus groups. |  |
-| Pop group | Pop the current focus group. |  |
-| Push group | Push a focus group on top of the stack. | Group             *(string)* <br> |
-| Register element | Register a focusable UID in a group and order. | UID             *(number)* <br>Group             *(string)* <br>Order             *(number)* <br> |
-| Unregister element | Unregister a focusable UID from all groups. | UID             *(number)* <br> |
 | Clear focus | Clear the currently focused element. |  |
-| Move focus | Move focus in the given direction. | Direction             *(combo)* <br> |
-| Set focus | Set focused element by UID. | UID             *(number)* <br> |
-| Register hotkey | Register a keyboard/gamepad hotkey for a focus group. | Key             *(string)* <br>Gamepad button             *(string)* <br>Hotkey ID             *(string)* <br>Group             *(string)* <br> |
-| Unregister hotkey | Unregister a hotkey by ID. | Hotkey ID             *(string)* <br> |
-| Cancel back | Cancel automatic back handling inside OnBackRequested. |  |
-| Force input mode | Force active input mode. | Mode             *(combo)* <br> |
-| Notify analog axis | Manual override input: analog axis values. | Axis X             *(number)* <br>Axis Y             *(number)* <br> |
-| Notify btn pressed | Manual override input: gamepad button pressed. | Button             *(string)* <br> |
-| Notify btn released | Manual override input: gamepad button released. | Button             *(string)* <br> |
-| Notify touch end | Manual override input: touch end. | Touch ID             *(number)* <br> |
-| Notify touch start | Manual override input: touch start. | Touch X             *(number)* <br>Touch Y             *(number)* <br>Touch ID             *(number)* <br> |
+| Move focus | Move focus one step in the given direction using the current navigation mode. | Direction             *(combo)* <br> |
+| Set enabled | Turn UIForge input routing on or off at runtime. | Enabled             *(boolean)* <br> |
+| Set focus | Set the focused element by UID. | UID             *(number)* <br> |
+| Clear groups | Remove every focus group from the stack and clear focus. |  |
+| Pop group | Pop the active focus group and restore the one below it. |  |
+| Push group | Push a focus group onto the stack and make it the active group. | Group             *(string)* <br> |
+| Register element | Register an object UID as focusable. Only needed for objects without a UIForge-aware behavior. Blank group uses the object's layer name. | UID             *(number)* <br>Group             *(string)* <br>Order             *(number)* <br> |
+| Unregister element | Remove an object UID from every focus group. | UID             *(number)* <br> |
+| Add hotkey | Register a hotkey bound to a keyboard key and/or gamepad button. Blank group = global. | Hotkey ID             *(string)* <br>Key             *(string)* <br>Gamepad button             *(string)* <br>Group             *(string)* <br> |
+| Remove hotkey | Remove a previously added hotkey by its ID. | Hotkey ID             *(string)* <br> |
+| Cancel back | Call inside On back requested to stop UIForge from delegating back to UIDirector. |  |
+| Force input mode | Force the active input mode regardless of detected device activity. | Mode             *(combo)* <br> |
+| Notify input | Manually feed input when the matching auto-poll is off. Gamepad button: name = button, value > 0.5 = pressed. Analog: name = x or y, value = axis. Touch: name = start/end (or value > 0 = active). | Source             *(combo)* <br>Name             *(string)* <br>Value             *(number)* <br> |
+| Set input keys | Set the gamepad confirm button, gamepad back button, and keyboard back key. | Confirm button             *(string)* <br>Back button             *(string)* <br>Back key             *(string)* <br> |
+| Set nav feel | Tune navigation timing and spatial bias: hold-repeat delay/rate, analog deadzone, and the perpendicular penalty used by spatial navigation. | Repeat delay (ms)             *(number)* <br>Repeat rate (ms)             *(number)* <br>Deadzone             *(number)* <br>Spatial bias             *(number)* <br> |
 
 
 ---
 ## Conditions
 | Condition | Description | Params
 | --- | --- | --- |
-| Is focus group active | True when the given group is currently at top of stack. | Group *(string)* <br> |
-| Is focus stack empty | True when no focus groups are pushed. |  |
-| On focus group popped | Triggered after a focus group is popped. | Group *(string)* <br> |
-| On focus group pushed | Triggered after a focus group is pushed. | Group *(string)* <br> |
-| Is element focused | True if the given UID is currently focused. | UID *(number)* <br> |
-| On focus changed | Triggered when focused UID changes or is cleared. |  |
-| On navigation moved | Triggered on each successful focus navigation move. |  |
-| On hotkey pressed | Triggered when a registered hotkey fires. | Hotkey ID *(string)* <br> |
-| Is in input mode | True if current input mode matches. | Mode *(combo)* <br> |
-| On back requested | Triggered before automatic back behavior is applied. |  |
-| On input mode changed | Triggered when active input mode changes. |  |
+| Is enabled | True while UIForge is routing input. |  |
+| Is focused | True when the given element holds focus. | UID *(number)* <br> |
+| On focus changed | Triggered when focus moves to another element or is cleared. |  |
+| On navigated | Triggered when a directional navigation move changes focus. |  |
+| Is group active | True when the named group is on top of the focus stack. | Group *(string)* <br> |
+| No groups | True when the focus group stack is empty. |  |
+| On group changed | Triggered when a focus group is pushed or popped. Read ActiveGroup and PreviousGroup for details. |  |
+| On hotkey pressed | Triggered when a registered hotkey fires. Leave the ID blank to match any hotkey. | Hotkey ID *(string)* <br> |
+| Is input mode | True when the active input mode matches the selected one. | Mode *(combo)* <br> |
+| On back requested | Triggered when back is pressed, before UIDirector is told. Call Cancel back to intercept. |  |
+| On input mode changed | Triggered when the player switches between mouse/keyboard, gamepad, and touch. |  |
 
 
 ---
 ## Expressions
 | Expression | Description | Return Type | Params
 | --- | --- | --- | --- |
-| ActiveGroupName | Current active focus group name, or empty string. | string |  | 
-| FocusStackDepth | Current focus stack depth. | number |  | 
-| PoppedGroupName | Last popped group name. | string |  | 
-| FocusedUID | Current focused element UID, or -1. | number |  | 
-| NavDirection | Last navigation direction: up, down, left, or right. | string |  | 
-| PreviousFocusUID | Previous focused UID before the last focus change. | number |  | 
-| ActiveHotkeyID | Hotkey ID that most recently triggered. | string |  | 
-| BackSource | Source of the most recent back request: gamepad or keyboard. | string |  | 
-| InputMode | Current input mode: mouse_keyboard, gamepad, or touch. | string |  | 
-| PreviousInputMode | Previous input mode before the last change. | string |  | 
+| Direction | Last navigation direction ("up", "down", "left", "right"). Valid inside On navigated. | string |  | 
+| FocusedUID | Focused element's UID, or -1 when nothing is focused. | number |  | 
+| PreviousFocusUID | UID that was focused before the last focus change, or -1. | number |  | 
+| ActiveGroup | Name of the top focus group, or empty string when none is active. | string |  | 
+| GroupDepth | Number of focus groups currently on the stack. | number |  | 
+| PreviousGroup | Group that was active before the last change, or empty string. Useful inside On group changed. | string |  | 
+| HotkeyID | ID of the hotkey that fired. Valid inside On hotkey pressed. | string |  | 
+| BackSource | Source of the last back request ("gamepad" or "keyboard"). Valid inside On back requested. | string |  | 
+| InputMode | Active input mode: "mouse_keyboard", "gamepad", or "touch". | string |  | 
+| PreviousInputMode | Input mode that was active before the last switch. | string |  | 
 
 
 ---
 ## Changelog
+
+**1.1.0.0**
 
 **1.0.1.0**
 

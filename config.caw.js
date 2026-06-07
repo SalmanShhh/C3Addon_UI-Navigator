@@ -8,7 +8,7 @@ import _version from "./version.js";
 export const addonType = ADDON_TYPE.PLUGIN;
 export const type = PLUGIN_TYPE.OBJECT;
 export const id = "salmanshh_uiforge";
-export const name = "UIForge ";
+export const name = "UIForge";
 export const version = _version;
 export const minConstructVersion = undefined;
 export const author = "SalmanShh";
@@ -39,11 +39,10 @@ export const files = {
 
 // categories that are not filled will use the folder name
 export const aceCategories = {
-  Focus_Management: "Focus",
-  Focus_Groups: "Focus Groups",
+  Focus: "Focus",
+  Groups: "Groups",
   Hotkeys: "Hotkeys",
-  Manual_Override: "Manual Override",
-  Config: "Config",
+  Setup: "Setup",
 };
 
 export const info = {
@@ -84,142 +83,86 @@ export const info = {
   },
 };
 
+// Most projects only touch Setup. Advanced has working defaults. Confirm/back
+// buttons, repeat timing, deadzone, and spatial bias live in Set input keys /
+// Set nav feel so the panel stays small. Property order here must stay in sync
+// with the index reads in src/runtime/instance.js (no value-less group/info/link
+// properties are used, so each entry maps 1:1 to a _getInitProperties() slot).
 export const properties = [
+  // --- Setup ---
   {
     type: PROPERTY_TYPE.CHECK,
-    id: "autoSyncUIDirector",
+    id: "enabled",
     options: {
       initialValue: true,
     },
-    name: "Auto-Sync UIDirector",
-    desc: "Polls UIDirector LastChangedLayer/State each tick and auto-pushes/pops focus groups.",
-  },
-  {
-    type: PROPERTY_TYPE.CHECK,
-    id: "autoLayerGrouping",
-    options: {
-      initialValue: true,
-    },
-    name: "Auto Layer Grouping",
-    desc: "If focusGroup is blank, use the instance C3 layer name as the focus group.",
-  },
-  {
-    type: PROPERTY_TYPE.CHECK,
-    id: "gamepadAutoPoll",
-    options: {
-      initialValue: true,
-    },
-    name: "Gamepad Auto-Poll",
-    desc: "Reads gamepad input every tick for navigation, confirm, and back.",
-  },
-  {
-    type: PROPERTY_TYPE.CHECK,
-    id: "touchAutoPoll",
-    options: {
-      initialValue: true,
-    },
-    name: "Touch Auto-Poll",
-    desc: "Reads touch/mouse state for mode switching and hover simulation.",
-  },
-  {
-    type: PROPERTY_TYPE.TEXT,
-    id: "confirmButton",
-    options: {
-      initialValue: "a",
-    },
-    name: "Confirm Button",
-    desc: "Gamepad button name that activates the focused element.",
-  },
-  {
-    type: PROPERTY_TYPE.CHECK,
-    id: "autoBack",
-    options: {
-      initialValue: true,
-    },
-    name: "Auto Back",
-    desc: "On back input, fire OnBackRequested then call UIDirector._goBack() when available.",
-  },
-  {
-    type: PROPERTY_TYPE.TEXT,
-    id: "backButton",
-    options: {
-      initialValue: "b",
-    },
-    name: "Back Button",
-    desc: "Gamepad button name used for back navigation.",
-  },
-  {
-    type: PROPERTY_TYPE.TEXT,
-    id: "backKey",
-    options: {
-      initialValue: "Escape",
-    },
-    name: "Back Key",
-    desc: "Keyboard key used for back navigation.",
+    name: "Enabled",
+    desc: "When off, UIForge stops routing input. Toggle live with Set enabled.",
   },
   {
     type: PROPERTY_TYPE.COMBO,
-    id: "navigationMode",
+    id: "navigation",
     options: {
       initialValue: "spatial",
       items: [{ spatial: "Spatial" }, { ordered: "Ordered" }],
     },
-    name: "Navigation Mode",
-    desc: "Spatial chooses nearest in direction. Ordered follows focus order.",
-  },
-  {
-    type: PROPERTY_TYPE.FLOAT,
-    id: "spatialBias",
-    options: {
-      initialValue: 2.0,
-    },
-    name: "Spatial Bias",
-    desc: "Penalty multiplier for perpendicular offset during spatial navigation.",
+    name: "Navigation",
+    desc: "Spatial chooses the nearest element in the pressed direction. Ordered follows focus order.",
   },
   {
     type: PROPERTY_TYPE.CHECK,
-    id: "autoFocusFirst",
+    id: "wrapAround",
     options: {
       initialValue: true,
     },
-    name: "Auto-Focus First",
-    desc: "Focus the lowest-order enabled element when a group is pushed.",
+    name: "Wrap Around",
+    desc: "Focus wraps from the last element back to the first.",
   },
   {
     type: PROPERTY_TYPE.CHECK,
-    id: "wrapNavigation",
+    id: "focusFirstAuto",
     options: {
       initialValue: true,
     },
-    name: "Wrap Navigation",
-    desc: "When no forward candidate exists, wrap to start/end.",
+    name: "Focus First Automatically",
+    desc: "Focus the first element when a screen (focus group) opens.",
+  },
+  // --- Advanced ---
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "followUIDirector",
+    options: {
+      initialValue: true,
+    },
+    name: "Follow UIDirector",
+    desc: "Push/pop focus groups to match UIDirector's active screen.",
   },
   {
-    type: PROPERTY_TYPE.FLOAT,
-    id: "repeatDelayMs",
+    type: PROPERTY_TYPE.CHECK,
+    id: "groupByLayer",
     options: {
-      initialValue: 400,
+      initialValue: true,
     },
-    name: "Repeat Delay (ms)",
-    desc: "Hold delay before gamepad analog navigation auto-repeat begins.",
+    name: "Group By Layer",
+    desc: "Behaviors registered with a blank focus group use their C3 layer name.",
   },
   {
-    type: PROPERTY_TYPE.FLOAT,
-    id: "repeatRateMs",
+    type: PROPERTY_TYPE.CHECK,
+    id: "pollGamepad",
     options: {
-      initialValue: 120,
+      initialValue: true,
     },
-    name: "Repeat Rate (ms)",
-    desc: "Time between repeated navigation moves while held.",
+    name: "Poll Gamepad",
+    desc: "Read the Gamepad object each tick for navigation, confirm, and back.",
   },
   {
-    type: PROPERTY_TYPE.FLOAT,
-    id: "gamepadDeadzone",
+    type: PROPERTY_TYPE.CHECK,
+    id: "pollTouch",
     options: {
-      initialValue: 0.15,
+      initialValue: true,
     },
-    name: "Gamepad Deadzone",
-    desc: "Stick input below this magnitude is ignored.",
+    name: "Poll Touch",
+    desc: "Read the Touch object each tick for input-mode switching.",
   },
   {
     type: PROPERTY_TYPE.TEXT,
@@ -228,7 +171,7 @@ export const properties = [
       initialValue: "UIDirector",
     },
     name: "UIDirector Object",
-    desc: "Runtime object name used to locate UIDirector.",
+    desc: "Runtime object name for UIDirector. Change only if you renamed it.",
   },
   {
     type: PROPERTY_TYPE.TEXT,
@@ -237,17 +180,7 @@ export const properties = [
       initialValue: "Gamepad",
     },
     name: "Gamepad Object",
-    desc: "Runtime object name for the C3 Gamepad object.",
-  },
-  {
-    type: PROPERTY_TYPE.INTEGER,
-    id: "gamepadIndex",
-    options: {
-      initialValue: 0,
-      minValue: 0,
-    },
-    name: "Gamepad Index",
-    desc: "Connected gamepad index to poll.",
+    desc: "Runtime object name for the C3 Gamepad object. Change only if you renamed it.",
   },
   {
     type: PROPERTY_TYPE.TEXT,
@@ -256,7 +189,7 @@ export const properties = [
       initialValue: "Touch",
     },
     name: "Touch Object",
-    desc: "Runtime object name for the C3 Touch object.",
+    desc: "Runtime object name for the C3 Touch object. Change only if you renamed it.",
   },
   {
     type: PROPERTY_TYPE.CHECK,
@@ -265,6 +198,6 @@ export const properties = [
       initialValue: false,
     },
     name: "Debug Mode",
-    desc: "Log focus and routing events to the browser console.",
+    desc: "Expose UIForge state ($inputMode, $focusedUID, ...) in the C3 debugger and log routing events.",
   },
 ];
