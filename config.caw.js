@@ -162,7 +162,7 @@ export const properties = [
       initialValue: "UIDirector",
     },
     name: "UIDirector Object",
-    desc: "Runtime object name for UIDirector. Change only if you renamed it.",
+    desc: "Optional fallback object name for UIDirector. UIForge auto-detects UIDirector by its addon id, so renaming the object no longer breaks the link — leave this at the default unless auto-detection ever fails.",
   },
   {
     type: PROPERTY_TYPE.TEXT,

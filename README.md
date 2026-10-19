@@ -47,7 +47,7 @@ npm run dev
 | Group By Layer | Behaviors registered with a blank focus group use their C3 layer name. | check |
 | Poll Gamepad | Read the Gamepad object each tick for navigation, confirm, and back. | check |
 | Poll Touch | Read the Touch object each tick for input-mode switching. | check |
-| UIDirector Object | Runtime object name for UIDirector. Change only if you renamed it. | text |
+| UIDirector Object | Optional fallback object name for UIDirector. UIForge auto-detects UIDirector by its addon id, so renaming the object no longer breaks the link — leave this at the default unless auto-detection ever fails. | text |
 | Gamepad Object | Runtime object name for the C3 Gamepad object. Change only if you renamed it. | text |
 | Touch Object | Runtime object name for the C3 Touch object. Change only if you renamed it. | text |
 | Debug Mode | Expose UIForge state ($inputMode, $focusedUID, ...) in the C3 debugger and log routing events. | check |

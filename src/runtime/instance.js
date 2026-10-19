@@ -27,6 +27,11 @@ const GAMEPAD_BUTTON_INDEX = {
   dpad_right: 15,
 };
 
+// The UIDirector addon's stable plugin/addon id (its config.caw.js `id`). Object NAMES
+// can be renamed freely in the editor, but the addon id never changes — so UIForge
+// resolves UIDirector by this id first, and only falls back to the configured name.
+const UIDIRECTOR_ADDON_ID = "salmanshh_uidirector";
+
 export default function (parentClass) {
   return class extends parentClass {
     constructor() {
@@ -104,6 +109,8 @@ export default function (parentClass) {
       this._lastUIDirectorLayer = "";
       this._lastUIDirectorState = "";
       this._uidirectorSynced = false;
+      // Cached UIDirector instance, resolved by addon id (see _resolveUIDirectorInstance).
+      this._uidirectorInstance = null;
 
       this._cancelBackRequested = false;
 
@@ -588,6 +595,65 @@ export default function (parentClass) {
       return instances[0] ?? null;
     }
 
+    // Resolve UIDirector by its stable addon id so a renamed object never breaks the link.
+    // Cached because this is polled every tick; the cache is revalidated cheaply and the
+    // full object-type scan only runs when the cache is empty or the instance is gone.
+    _resolveUIDirectorInstance() {
+      if (this._uidirectorInstance && this._instanceIsAlive(this._uidirectorInstance)) {
+        return this._uidirectorInstance;
+      }
+      const found =
+        this._resolveInstanceByAddonId(UIDIRECTOR_ADDON_ID) ??
+        this._resolveObjectInstance(this._uidirectorObjectName);
+      this._uidirectorInstance = found;
+      return found;
+    }
+
+    _resolveInstanceByAddonId(addonId) {
+      const objects = this.runtime?.objects;
+      if (!objects) {
+        return null;
+      }
+      // runtime.objects is keyed by editor object name, so enumerate its values and read
+      // each type's plugin id off an instance rather than trusting the (renamable) key.
+      for (const objectType of Object.values(objects)) {
+        const instance = this._firstInstanceOf(objectType);
+        if (instance && this._addonIdOf(instance) === addonId) {
+          return instance;
+        }
+      }
+      return null;
+    }
+
+    _firstInstanceOf(objectType) {
+      if (objectType && typeof objectType.getFirstInstance === "function") {
+        return objectType.getFirstInstance() ?? null;
+      }
+      if (objectType && typeof objectType.getAllInstances === "function") {
+        return objectType.getAllInstances()[0] ?? null;
+      }
+      return null;
+    }
+
+    _addonIdOf(instance) {
+      const pluginId =
+        instance?.objectType?.plugin?.id ??
+        instance?.plugin?.id ??
+        instance?.type?.plugin?.id;
+      return String(pluginId ?? "").trim().toLowerCase();
+    }
+
+    _instanceIsAlive(instance) {
+      const uid = instance?.uid;
+      if (uid === undefined || uid === null) {
+        return false;
+      }
+      if (typeof this.runtime?.getInstanceByUID === "function") {
+        return !!this.runtime.getInstanceByUID(uid);
+      }
+      return true;
+    }
+
     _readExternalExpression(instance, key) {
       if (!instance) {
         return "";
@@ -681,7 +747,7 @@ export default function (parentClass) {
     }
 
     _pollUIDirector() {
-      const uiDirector = this._resolveObjectInstance(this._uidirectorObjectName);
+      const uiDirector = this._resolveUIDirectorInstance();
       if (!uiDirector) {
         this._uidirectorSynced = false;
         return;
@@ -1244,7 +1310,7 @@ export default function (parentClass) {
     }
 
     _invokeUIDirectorBack() {
-      const uiDirector = this._resolveObjectInstance(this._uidirectorObjectName);
+      const uiDirector = this._resolveUIDirectorInstance();
       if (!uiDirector) {
         return;
       }
