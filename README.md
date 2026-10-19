@@ -13,14 +13,21 @@
 - **Added:** Shared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.
 - **Added:** Buttons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).
 - **Added:** Set nav neighbour (ButtonKit) now overrides spatial/ordered navigation.
+- **Added:** Follows UIDirector 1.4+ through the shared hub: screens and open popups become focus groups automatically, including Replace, Go to first screen, Close all popups, load and layout changes. Groups pushed with Push group stay on top.
+- **Added:** Going back restores the element that was focused on the screen below; reopening a screen starts from its first element.
+- **Added:** Works with Virtual Cursor automatically: while a cursor is switched on, the left stick, arrow keys, Enter/Space and the confirm button drive the cursor, and UIForge keeps D-pad and Tab focus navigation (snapping the cursor onto the focused element), Back and hotkeys.
 - **Changed:** Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.
 - **Changed:** Elements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
 - **Changed:** Held-direction repeat now fires On navigated for every repeated move.
+- **Changed:** With UIDirector 1.4+, Back closes the top popup first, then goes back one screen, and never closes the root screen (On back requested still fires). Older UIDirector versions keep the previous behaviour.
+- **Changed:** With UIDirector 1.4+, setting a layer state to focused no longer pushes a focus group; use Push group for that.
 - **Fixed:** UIForge threw an error as soon as a focus group had elements (wrong runtime method name).
 - **Fixed:** On navigated never fired.
 - **Fixed:** Moving the mouse or touching the screen never switched the input mode.
 - **Fixed:** Holding the D-pad or an arrow key never repeated.
 - **Fixed:** A hotkey bound to the gamepad confirm button never fired.
+- **Fixed:** After going back in UIDirector, focus stayed on the closed screen and nothing could be selected.
+- **Fixed:** Popups never received focus.
 
 <sub>[View full changelog](#changelog)</sub>
 
@@ -137,14 +144,21 @@ npm run dev
 - **Added:** Shared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.
 - **Added:** Buttons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).
 - **Added:** Set nav neighbour (ButtonKit) now overrides spatial/ordered navigation.
+- **Added:** Follows UIDirector 1.4+ through the shared hub: screens and open popups become focus groups automatically, including Replace, Go to first screen, Close all popups, load and layout changes. Groups pushed with Push group stay on top.
+- **Added:** Going back restores the element that was focused on the screen below; reopening a screen starts from its first element.
+- **Added:** Works with Virtual Cursor automatically: while a cursor is switched on, the left stick, arrow keys, Enter/Space and the confirm button drive the cursor, and UIForge keeps D-pad and Tab focus navigation (snapping the cursor onto the focused element), Back and hotkeys.
 - **Changed:** Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.
 - **Changed:** Elements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
 - **Changed:** Held-direction repeat now fires On navigated for every repeated move.
+- **Changed:** With UIDirector 1.4+, Back closes the top popup first, then goes back one screen, and never closes the root screen (On back requested still fires). Older UIDirector versions keep the previous behaviour.
+- **Changed:** With UIDirector 1.4+, setting a layer state to focused no longer pushes a focus group; use Push group for that.
 - **Fixed:** UIForge threw an error as soon as a focus group had elements (wrong runtime method name).
 - **Fixed:** On navigated never fired.
 - **Fixed:** Moving the mouse or touching the screen never switched the input mode.
 - **Fixed:** Holding the D-pad or an arrow key never repeated.
 - **Fixed:** A hotkey bound to the gamepad confirm button never fired.
+- **Fixed:** After going back in UIDirector, focus stayed on the closed screen and nothing could be selected.
+- **Fixed:** Popups never received focus.
 
 **1.1.0.1**
 

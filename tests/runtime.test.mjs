@@ -6,8 +6,9 @@
 //
 // Run: npm test   (or: node tests/runtime.test.mjs). Exits non-zero on any failure.
 
+import fs from "node:fs";
 import createInstanceClass from "../src/runtime/instance.js";
-import { HUB_KEY } from "../src/runtime/uiHub.js";
+import { HUB_KEY, CURSOR_REGISTRY_KEY } from "../src/runtime/uiHub.js";
 
 // ── Fake Construct environment ─────────────────────────────────────────────────────
 
@@ -497,11 +498,128 @@ test("a pre-1.2 save treats its whole stack as UIDirector's", () => {
   assert(env.inst._focusStack.join() === "Menu", `stack ${env.inst._focusStack}`);
 });
 
+// ── Virtual Cursor arbitration ─────────────────────────────────────────────────────
+
+// A Virtual Cursor 1.3 registry entry (the legacy global Set the hub reads).
+function addCursor({ userEnabled = true, legacy = false } = {}) {
+  const cursor = { enabled: userEnabled, snaps: [] };
+  const entry = legacy
+    ? { getPosition: () => [0, 0], isInteracting: () => false, isEnabled: () => cursor.enabled }
+    : {
+        getPosition: () => [0, 0],
+        isInteracting: () => false,
+        isEnabled: () => cursor.enabled,
+        isUserEnabled: () => cursor.enabled,
+        getLayer: () => null,
+        snapTo: (x, y, layer) => cursor.snaps.push([x, y, layer?.name]),
+      };
+  globalThis[HUB_KEY]["getCursors"]().add(entry);
+  return cursor;
+}
+
+test("an active cursor owns arrows, stick and confirm; D-pad and Tab still move focus and snap it", () => {
+  const { env, buttons } = menu({ withGamepad: true, propOverrides: { wrapAround: false } });
+  const cursor = addCursor();
+  env.tick();
+  env.tap("ArrowDown");
+  assert(env.inst._focusedUID === buttons[0].uid, "arrows left to the cursor");
+  env.pad([], [0, 1]); // stick down
+  env.tick();
+  env.pad([]);
+  env.tick();
+  assert(env.inst._focusedUID === buttons[0].uid, "stick left to the cursor");
+  assert(env.inst._inputMode === "gamepad", "still notes gamepad mode");
+  env.pad([0]); // A
+  env.tick();
+  env.pad([]);
+  env.tick();
+  assert(buttons[0].behaviors.Button.activations === 0, "A left to the cursor");
+  env.pad([13]); // D-pad down
+  env.tick();
+  env.pad([]);
+  env.tick();
+  assert(env.inst._focusedUID === buttons[1].uid, "D-pad moves focus");
+  assert(cursor.snaps.at(-1)?.join() === "100,200,Menu", `snapped ${JSON.stringify(cursor.snaps)}`);
+  env.tap("Tab");
+  assert(env.inst._focusedUID === buttons[2].uid, "Tab moves focus");
+  assert(cursor.snaps.length === 2, "Tab snapped too");
+  env.tap("Escape");
+  assert(env.count("OnBackRequested") === 1, "back still works");
+});
+
+test("an active cursor makes Enter/Space do nothing in UIForge", () => {
+  const { env, buttons } = menu();
+  env.tap("Tab"); // arms keyboard confirm
+  addCursor();
+  env.tap("Enter");
+  assert(buttons.every((b) => b.behaviors.Button.activations === 0), "no activation");
+});
+
+test("a cursor the user switched off gives everything back to UIForge", () => {
+  const { env, buttons } = menu();
+  const cursor = addCursor({ userEnabled: false });
+  env.tap("ArrowDown");
+  assert(env.inst._focusedUID === buttons[1].uid, "arrows navigate");
+  cursor.enabled = true;
+  env.tap("ArrowDown");
+  assert(env.inst._focusedUID === buttons[1].uid, "cursor active again");
+});
+
+test("a released Virtual Cursor 1.2 entry also counts as active", () => {
+  const { env, buttons } = menu();
+  addCursor({ legacy: true });
+  env.tap("ArrowDown");
+  assert(env.inst._focusedUID === buttons[0].uid, "arrows left to the legacy cursor");
+});
+
+// ── Real Virtual Cursor source (sibling repo), when available ──────────────────────
+
+const vcUrl = new URL("../../virtual_cursor/src/runtime/instance.js", import.meta.url);
+const createCursorClass = fs.existsSync(vcUrl) ? (await import(vcUrl.href)).default : null;
+
+function realCursor(env, { controls = 2, enabled = true } = {}) {
+  globalThis.C3.Behaviors ??= {};
+  globalThis.C3.Behaviors.salmanshh_virtual_cursor ??= { Cnds: new Proxy({}, { get: () => () => true }) };
+  const layer = mkLayer("Cursor");
+  const instance = { x: 0, y: 0, width: 8, height: 8, layer, isVisible: true, behaviors: {} };
+  class FakeBehaviorBase {
+    _getInitProperties() { return [600, 1800, 2400, 3, true, true, 0, 0, enabled, controls, false]; }
+    _setTicking() {}
+    _setTicking2() {}
+    _trigger() {}
+    _release() {}
+    get runtime() { return env.runtime; }
+    get instance() { return instance; }
+  }
+  return { behavior: new (createCursorClass(FakeBehaviorBase))(), instance };
+}
+
+if (createCursorClass) {
+  test("with the real Virtual Cursor: UIForge yields arrows and the D-pad snaps the cursor", () => {
+    const { env, buttons } = menu({ withGamepad: true });
+    const { behavior, instance } = realCursor(env);
+    env.tick();
+    env.tap("ArrowDown");
+    assert(env.inst._focusedUID === buttons[0].uid, "arrows belong to the cursor");
+    env.pad([13]);
+    env.tick();
+    assert(env.inst._focusedUID === buttons[1].uid, "D-pad moved focus");
+    assert(instance.x === 100 && instance.y === 200, `cursor snapped to ${instance.x},${instance.y}`);
+    behavior._enabled = false; // Set enabled false
+    env.pad([]);
+    env.tick();
+    env.tap("ArrowDown");
+    assert(env.inst._focusedUID === buttons[2].uid, "disabled cursor gives arrows back");
+    behavior._release();
+  });
+}
+
 // ── Runner ─────────────────────────────────────────────────────────────────────────
 
 let failed = 0;
 for (const { name, fn } of tests) {
   delete globalThis[HUB_KEY];
+  delete globalThis[CURSOR_REGISTRY_KEY];
   try {
     fn();
     console.log(`  ok   ${name}`);

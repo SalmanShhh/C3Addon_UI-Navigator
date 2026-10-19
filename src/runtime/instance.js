@@ -602,7 +602,34 @@ export default function (parentClass) {
       // OnNavigated is emitted only when focus actually changed.
       if (this._moveFocus(direction)) {
         this._navDirection = direction;
+        this._snapCursorsToFocus();
         this._trigger("OnNavigated");
+      }
+    }
+
+    // True while any Virtual Cursor is switched on by the user (auto-hide included).
+    _isCursorActive() {
+      return !!this._hub["hasActiveCursor"]();
+    }
+
+    // Moves every active Virtual Cursor onto the focused element after a D-pad/Tab move,
+    // so the cursor's hover and UIForge's focus highlight the same button.
+    _snapCursorsToFocus() {
+      if (this._focusedUID < 0 || !this._isCursorActive()) {
+        return;
+      }
+      const focused = this.runtime.getInstanceByUid(this._focusedUID);
+      if (!focused) {
+        return;
+      }
+      for (const cursor of this._hub["getCursors"]()) {
+        const userEnabled =
+          typeof cursor?.["isUserEnabled"] === "function"
+            ? cursor["isUserEnabled"]()
+            : typeof cursor?.["isEnabled"] === "function" && cursor["isEnabled"]();
+        if (userEnabled && typeof cursor["snapTo"] === "function") {
+          cursor["snapTo"](focused.x, focused.y, focused.layer);
+        }
       }
     }
 
@@ -663,6 +690,7 @@ export default function (parentClass) {
       }
       if (moved) {
         this._navDirection = delta < 0 ? "previous" : "next";
+        this._snapCursorsToFocus();
         this._trigger("OnNavigated");
       }
     }
@@ -1319,9 +1347,17 @@ export default function (parentClass) {
         return edge;
       };
 
+      // While a Virtual Cursor is switched on, the stick and the confirm button belong to
+      // it: UIForge still notes gamepad mode but leaves movement and clicks to the cursor.
+      const cursorActive = this._isCursorActive();
+
       if (justPressed(this._confirmButton)) {
-        this._noteNavInput("gamepad");
-        this._activateFocused();
+        if (cursorActive) {
+          this._setInputMode("gamepad");
+        } else {
+          this._noteNavInput("gamepad");
+          this._activateFocused();
+        }
       }
 
       if (justPressed(this._backButton)) {
@@ -1350,14 +1386,18 @@ export default function (parentClass) {
       this._axisX = axisX;
       this._axisY = axisY;
 
-      if (axisDirection) {
+      if (axisDirection && cursorActive) {
+        // The cursor is moving: its hover is the highlight now, not UIForge's focus.
+        this._setInputMode("gamepad");
+        this._setNavVisible(false);
+      } else if (axisDirection) {
         this._noteNavInput("gamepad");
         if (!dpadHeld && axisDirection !== this._gamepadAxisDirection) {
           this._triggerNavigation(axisDirection);
         }
       }
-      this._gamepadAxisDirection = axisDirection;
-      this._gamepadHeldDirection = dpadHeld || axisDirection;
+      this._gamepadAxisDirection = cursorActive ? "" : axisDirection;
+      this._gamepadHeldDirection = dpadHeld || this._gamepadAxisDirection;
 
       this._pollHotkeysFromGamepad(justPressed);
     }
@@ -1429,9 +1469,14 @@ export default function (parentClass) {
     }
 
     _pollKeyboardNavigation(keyboard) {
+      // Arrow keys and Enter/Space belong to an active Virtual Cursor; Tab stays here.
+      const cursorActive = this._isCursorActive();
       let held = "";
       for (const [code, direction] of KEY_DIRECTIONS) {
         const key = this._readKey(keyboard, code, `nav:${code}`);
+        if (cursorActive) {
+          continue;
+        }
         if (key.pressed) {
           this._keyboardConfirmArmed = true;
           this._noteNavInput("mouse_keyboard");
@@ -1455,7 +1500,7 @@ export default function (parentClass) {
       let confirmed = false;
       for (const code of CONFIRM_KEYS) {
         const key = this._readKey(keyboard, code, `nav:${code}`);
-        if (key.pressed && !confirmed && this._keyboardConfirmArmed && this._navVisible) {
+        if (key.pressed && !confirmed && !cursorActive && this._keyboardConfirmArmed && this._navVisible) {
           confirmed = true;
           this._setInputMode("mouse_keyboard");
           this._activateFocused();
