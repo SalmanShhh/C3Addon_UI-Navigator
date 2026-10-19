@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "@skymen75/c3cli": "^0.3.1",
     "adm-zip": "^0.5.16",
     "chalk": "^5.4.1",
     "child_process": "^1.0.2",
@@ -26,6 +27,7 @@
     "init": "npm install && node build/init.js",
     "generateDocs": "cd build && node generateDocumentation.js",
     "publish": "cd build && node publish.js",
-    "test": "node tests/uiHub.test.mjs && node tests/runtime.test.mjs"
+    "test": "node tests/uiHub.test.mjs && node tests/runtime.test.mjs",
+    "test:editor": "node tests/editor/run.mjs"
   }
 }
