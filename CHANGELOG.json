@@ -28,5 +28,10 @@
     "added": "",
     "changed": "",
     "fixed": ""
+  },
+  "1.2.0.0": {
+    "added": "Keyboard navigation: arrow keys and Tab/Shift+Tab move focus; Enter/Space activate after the player has navigated with keys (new Keyboard Navigation property, on by default).\nIs focus highlight visible condition: true while navigating with a gamepad or keys, off once the mouse or touch is used.\nShared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.\nButtons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).\nSet nav neighbour (ButtonKit) now overrides spatial/ordered navigation.",
+    "changed": "Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.\nElements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.\nHeld-direction repeat now fires On navigated for every repeated move.",
+    "fixed": "UIForge threw an error as soon as a focus group had elements (wrong runtime method name).\nOn navigated never fired.\nMoving the mouse or touching the screen never switched the input mode.\nHolding the D-pad or an arrow key never repeated.\nA hotkey bound to the gamepad confirm button never fired."
   }
 }

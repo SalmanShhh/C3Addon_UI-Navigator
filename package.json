@@ -26,6 +26,6 @@
     "init": "npm install && node build/init.js",
     "generateDocs": "cd build && node generateDocumentation.js",
     "publish": "cd build && node publish.js",
-    "test": "node tests/uiHub.test.mjs"
+    "test": "node tests/uiHub.test.mjs && node tests/runtime.test.mjs"
   }
 }

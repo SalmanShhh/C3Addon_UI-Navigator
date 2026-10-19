@@ -1,5 +1,15 @@
 import { id, addonType } from "../../config.caw.js";
 import AddonTypeMap from "../../template/addonTypeMap.js";
+import { getUIHub } from "./uiHub.js";
+
+// KeyboardEvent.code values (what runtime.keyboard.isKeyDown accepts) for keyboard nav.
+const KEY_DIRECTIONS = [
+  ["ArrowUp", "up"],
+  ["ArrowDown", "down"],
+  ["ArrowLeft", "left"],
+  ["ArrowRight", "right"],
+];
+const CONFIRM_KEYS = ["Enter", "NumpadEnter", "Space"];
 
 // Shared name-to-index mapping for the standard Web Gamepad layout.
 // Keeping this at module scope makes remapping easy and avoids per-tick object creation.
@@ -44,6 +54,7 @@ export default function (parentClass) {
       // Advanced: 3:followUIDirector 4:groupByLayer 5:pollGamepad 6:pollTouch
       //           7:uidirectorObject 8:gamepadObject 9:touchObject 10:debugMode
       // Enabled lives at the bottom of the panel: 11:enabled
+      // Appended later for compatibility: 12:keyboardNavigation
       this._navigationMode = this._combo(properties[0], ["spatial", "ordered"]);
       this._wrapNavigation = !!properties[1];
       this._autoFocusFirst = !!properties[2];
@@ -53,9 +64,10 @@ export default function (parentClass) {
       this._touchAutoPoll = !!properties[6];
       this._uidirectorObjectName = String(properties[7] ?? "UIDirector");
       this._gamepadObjectName = String(properties[8] ?? "Gamepad");
-      this._touchObjectName = String(properties[9] ?? "Touch");
+      // properties[9] (Touch Object) is unused since 1.2: touch comes from pointer events.
       this._debugMode = !!properties[10];
       this._enabled = !!properties[11];
+      this._keyboardNavigation = properties[12] === undefined ? true : !!properties[12];
 
       // Input bindings and nav feel ship with sensible defaults and are tuned at
       // runtime via Set input keys / Set nav feel rather than through properties.
@@ -68,7 +80,6 @@ export default function (parentClass) {
       this._spatialBias = 2.0;
       this._gamepadIndex = 0;
       this._keyboardObjectName = "Keyboard";
-      this._mouseObjectName = "Mouse";
 
       // Object-type adapters for plugins that expose global interfaces (Gamepad/Touch).
       this._gamepadObjectTypeRef = null;
@@ -102,6 +113,13 @@ export default function (parentClass) {
 
       this._axisX = 0;
       this._axisY = 0;
+      // Held direction is combined once per tick from every source (gamepad, keyboard,
+      // Notify input) so one idle source can't keep resetting another's repeat timer.
+      this._gamepadHeldDirection = "";
+      this._gamepadAxisDirection = "";
+      this._keyboardHeldDirection = "";
+      this._keyboardConfirmArmed = false;
+      this._manualHeldDirection = "";
       this._heldDirection = "";
       this._nextRepeatAtMs = 0;
       this._elapsedMs = 0;
@@ -114,17 +132,60 @@ export default function (parentClass) {
 
       this._cancelBackRequested = false;
 
-      // Mouse activity edge tracking for mouse_keyboard mode detection.
-      this._lastMouseX = 0;
-      this._lastMouseY = 0;
-      this._hasLastMousePos = false;
-      this._mouseAnyDownPrev = false;
+      // Pointer activity (mouse/pen/touch) arrives as runtime events; it is queued here
+      // and applied at the start of the next tick so triggers fire in tick order.
+      this._pendingMouseActivity = false;
+      this._pendingTouchActivity = false;
       this._touchCountPrev = 0;
+      this._activeTouchIds = new Set();
       this._lastTouchEdge = "none";
+
+      // Whether the focus highlight should show (gamepad/keyboard navigation in use).
+      // Separate from InputMode, whose three values are a public contract. Starts on so
+      // a controller-only player sees where focus is before their first input.
+      this._navVisible = true;
+
+      this._onRuntimePointer = (e) => this._handlePointerEvent(e);
+      this._pointerEventNames = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
+      this._listenToRuntimePointers(true);
+
+      // Cross-addon hub: UIForge owns the "router" slot (see uiHub.js).
+      this._hub = getUIHub();
+      this._routerApi = this._createRouterApi();
+      this._hub["setSlot"]("router", this._routerApi);
 
       // _tick drives polling/sync and _tick2 handles held-direction repeat.
       this._setTicking(true);
       this._setTicking2(true);
+    }
+
+    _listenToRuntimePointers(listen) {
+      const runtime = this.runtime;
+      const method = listen ? "addEventListener" : "removeEventListener";
+      if (!runtime || typeof runtime[method] !== "function") {
+        return;
+      }
+      for (const name of this._pointerEventNames) {
+        runtime[method](name, this._onRuntimePointer);
+      }
+    }
+
+    _createRouterApi() {
+      // Quoted keys: this object is read by other addon bundles.
+      return {
+        "getInputMode": () => this._inputMode,
+        "isNavVisible": () => this._navVisible,
+        "setFocusByUid": (uid) => this._setFocusByUID(uid),
+        "isInActiveGroup": (uid) => this._isInActiveGroup(uid),
+        "register": (uid, group, order, opts) => this._register(uid, group, order, opts),
+        "unregister": (uid) => this._unregister(uid),
+      };
+    }
+
+    _ensureRouterSlot() {
+      if (this._hub["getSlot"]("router") !== this._routerApi) {
+        this._hub["setSlot"]("router", this._routerApi);
+      }
     }
 
     _trigger(method) {
@@ -138,6 +199,7 @@ export default function (parentClass) {
 
     _tick() {
       this._elapsedMs += this.runtime.dt * 1000;
+      this._ensureRouterSlot();
 
       // Screen-following mirrors UIDirector's stack and is independent of input
       // routing, so it keeps running even while UIForge is disabled.
@@ -147,20 +209,28 @@ export default function (parentClass) {
 
       // When disabled, UIForge stops routing input entirely.
       if (!this._enabled) {
+        this._pendingMouseActivity = false;
+        this._pendingTouchActivity = false;
+        this._gamepadHeldDirection = "";
+        this._keyboardHeldDirection = "";
+        this._manualHeldDirection = "";
         this._setHeldDirection("");
         return;
       }
 
+      this._applyPointerActivity();
+
       if (this._gamepadAutoPoll) {
         this._pollGamepad();
+      } else {
+        this._gamepadHeldDirection = "";
       }
 
-      if (this._touchAutoPoll) {
-        this._pollTouch();
-      }
-
-      this._pollMouse();
       this._pollKeyboard();
+
+      this._setHeldDirection(
+        this._gamepadHeldDirection || this._keyboardHeldDirection || this._manualHeldDirection
+      );
     }
 
     _tick2() {
@@ -172,12 +242,14 @@ export default function (parentClass) {
         return;
       }
 
-      this._moveFocus(this._heldDirection);
+      this._triggerNavigation(this._heldDirection);
       this._nextRepeatAtMs = this._elapsedMs + this._repeatRateMs;
     }
 
     _release() {
       this._unbindGamepadObjectEvents();
+      this._listenToRuntimePointers(false);
+      this._hub?.["clearSlot"]("router", this._routerApi);
       super._release();
       this._focusGroups.clear();
       this._focusStack.length = 0;
@@ -216,6 +288,7 @@ export default function (parentClass) {
           groupMap.set(entry.uid, {
             uid: entry.uid,
             order: this._toNumber(entry.order, 0),
+            fromLayer: !!entry.fromLayer,
           });
         }
         this._focusGroups.set(groupName, groupMap);
@@ -295,25 +368,74 @@ export default function (parentClass) {
         return [];
       }
 
-      const groupMap = this._focusGroups.get(this._activeGroupName);
-      if (!groupMap) {
-        return [];
-      }
-
       // Build a sorted, live-only list once, then share it with nav/focus methods.
+      // Members are the active group's own entries plus layer-grouped entries whose
+      // layer sits under a layer named like the group (buttons on a screen's sublayer).
       const entries = [];
-      for (const entry of groupMap.values()) {
-        if (this._isFocusableInteractive(entry.uid)) {
-          entries.push(entry);
+      const seen = new Set();
+      for (const [groupName, groupMap] of this._focusGroups) {
+        const direct = groupName === this._activeGroupName;
+        for (const entry of groupMap.values()) {
+          if (seen.has(entry.uid)) {
+            continue;
+          }
+          if (!direct && !(entry.fromLayer && this._isUnderLayerNamed(entry.uid, this._activeGroupName))) {
+            continue;
+          }
+          if (this._isFocusableInteractive(entry.uid)) {
+            seen.add(entry.uid);
+            entries.push(entry);
+          }
         }
       }
 
-      entries.sort((a, b) => a.order - b.order || a.uid - b.uid);
+      // Equal order values (e.g. every ButtonKit default of -1) fall back to reading
+      // order: top-to-bottom, then left-to-right, then UID for full determinism.
+      const pos = new Map(entries.map((e) => [e.uid, this._getInstancePos(e.uid)]));
+      entries.sort((a, b) => {
+        if (a.order !== b.order) return a.order - b.order;
+        const pa = pos.get(a.uid);
+        const pb = pos.get(b.uid);
+        if (pa && pb) {
+          if (pa.y !== pb.y) return pa.y - pb.y;
+          if (pa.x !== pb.x) return pa.x - pb.x;
+        }
+        return a.uid - b.uid;
+      });
       return entries;
     }
 
+    // True when the instance's layer has an ancestor (not itself) named layerName.
+    _isUnderLayerNamed(uid, layerName) {
+      const instance = this.runtime.getInstanceByUid(uid);
+      let layer = instance?.layer?.parentLayer ?? null;
+      while (layer) {
+        if (layer.name === layerName) {
+          return true;
+        }
+        layer = layer.parentLayer ?? null;
+      }
+      return false;
+    }
+
+    _isInActiveGroup(uid) {
+      const uidNum = Math.floor(this._toNumber(uid, -1));
+      return uidNum >= 0 && this._getActiveGroupEntries().some((e) => e.uid === uidNum);
+    }
+
+    _getBehaviorWith(uid, methodName) {
+      const instance = this.runtime.getInstanceByUid(uid);
+      if (!instance?.behaviors) {
+        return null;
+      }
+      return (
+        Object.values(instance.behaviors).find((b) => typeof b?.[methodName] === "function") ??
+        null
+      );
+    }
+
     _isFocusableInteractive(uid) {
-      const instance = this.runtime.getInstanceByUID(uid);
+      const instance = this.runtime.getInstanceByUid(uid);
       if (!instance) {
         return false;
       }
@@ -353,7 +475,7 @@ export default function (parentClass) {
     }
 
     _setBehaviorFocused(uid, isFocused) {
-      const instance = this.runtime.getInstanceByUID(uid);
+      const instance = this.runtime.getInstanceByUid(uid);
       if (!instance?.behaviors) {
         return;
       }
@@ -431,10 +553,10 @@ export default function (parentClass) {
         return;
       }
 
-      // OnNavigationMoved is emitted only when focus actually changed.
+      // OnNavigated is emitted only when focus actually changed.
       if (this._moveFocus(direction)) {
         this._navDirection = direction;
-        this._trigger("OnNavigationMoved");
+        this._trigger("OnNavigated");
       }
     }
 
@@ -463,11 +585,40 @@ export default function (parentClass) {
         return true;
       }
 
+      // An explicit neighbour (ButtonKit's Set nav neighbour) wins over the nav mode,
+      // as long as it is a live member of the active group.
+      const neighbourSource = this._getBehaviorWith(this._focusedUID, "_getNavNeighbour");
+      if (neighbourSource) {
+        const neighbourUID = Math.floor(this._toNumber(neighbourSource._getNavNeighbour(direction), -1));
+        if (neighbourUID >= 0 && neighbourUID !== this._focusedUID && entries.some((e) => e.uid === neighbourUID)) {
+          this._setFocusInternal(neighbourUID);
+          return true;
+        }
+      }
+
       if (this._navigationMode === "ordered") {
         return this._moveFocusOrdered(entries, direction);
       }
 
       return this._moveFocusSpatial(entries, direction);
+    }
+
+    // Tab / Shift+Tab: step through focus order whatever the navigation mode.
+    _triggerSequentialNavigation(delta) {
+      const entries = this._getActiveGroupEntries();
+      if (!entries.length) {
+        return;
+      }
+      let moved = true;
+      if (this._focusedUID < 0 || !entries.some((e) => e.uid === this._focusedUID)) {
+        this._setFocusInternal(entries[0].uid);
+      } else {
+        moved = this._moveFocusOrdered(entries, delta < 0 ? "up" : "down");
+      }
+      if (moved) {
+        this._navDirection = delta < 0 ? "previous" : "next";
+        this._trigger("OnNavigated");
+      }
     }
 
     _moveFocusOrdered(entries, direction) {
@@ -492,7 +643,7 @@ export default function (parentClass) {
     }
 
     _getInstancePos(uid) {
-      const instance = this.runtime.getInstanceByUID(uid);
+      const instance = this.runtime.getInstanceByUid(uid);
       if (!instance) {
         return null;
       }
@@ -571,7 +722,7 @@ export default function (parentClass) {
         return;
       }
 
-      const instance = this.runtime.getInstanceByUID(this._focusedUID);
+      const instance = this.runtime.getInstanceByUid(this._focusedUID);
       if (!instance?.behaviors) {
         return;
       }
@@ -648,8 +799,8 @@ export default function (parentClass) {
       if (uid === undefined || uid === null) {
         return false;
       }
-      if (typeof this.runtime?.getInstanceByUID === "function") {
-        return !!this.runtime.getInstanceByUID(uid);
+      if (typeof this.runtime?.getInstanceByUid === "function") {
+        return !!this.runtime.getInstanceByUid(uid);
       }
       return true;
     }
@@ -923,155 +1074,80 @@ export default function (parentClass) {
       return this._snapshotFromRuntimeKeyboard() || this._snapshotFromKeyboardObject();
     }
 
-    _readMouseButton(source, index, names) {
-      if (typeof source?.isButtonDown === "function") {
-        if (source.isButtonDown(index)) {
-          return true;
+    // Runtime pointer events cover mouse, pen and touch in both DOM and worker mode
+    // (runtime.mouse / runtime.touch expose no per-tick pointer state to poll).
+    _handlePointerEvent(e) {
+      const kind = e?.type ?? "";
+      const pointerType = String(e?.pointerType ?? "mouse");
+
+      if (pointerType === "touch") {
+        if (kind === "pointerdown") {
+          this._activeTouchIds.add(e.pointerId);
+          this._pendingTouchActivity = true;
+        } else if (kind === "pointerup" || kind === "pointercancel") {
+          this._activeTouchIds.delete(e.pointerId);
+        } else if (kind === "pointermove" && this._activeTouchIds.has(e.pointerId)) {
+          this._pendingTouchActivity = true;
         }
-        for (const name of names) {
-          if (source.isButtonDown(name)) {
-            return true;
-          }
+        return;
+      }
+
+      // Mouse/pen: a press or a real movement means the player is pointing.
+      if (kind === "pointerdown") {
+        this._pendingMouseActivity = true;
+      } else if (kind === "pointermove") {
+        const still = e.movementX === 0 && e.movementY === 0;
+        if (!still) {
+          this._pendingMouseActivity = true;
+        }
+      }
+    }
+
+    // Applies pointer activity queued since the last tick, so mode triggers fire in tick order.
+    _applyPointerActivity() {
+      if (this._touchAutoPoll) {
+        const touchCount = this._activeTouchIds.size;
+        if (this._touchCountPrev <= 0 && touchCount > 0) {
+          this._onTouchStartEdge(touchCount);
+        } else if (this._touchCountPrev > 0 && touchCount <= 0) {
+          this._onTouchEndEdge();
+        }
+        this._touchCountPrev = touchCount;
+
+        if (this._pendingTouchActivity) {
+          this._notePointerInput("touch");
         }
       }
 
-      const propNames = [
-        `is${names[0][0].toUpperCase()}${names[0].slice(1)}Down`,
-        `${names[0]}ButtonDown`,
-        `${names[0]}Down`,
-      ];
-
-      for (const p of propNames) {
-        if (typeof source?.[p] === "boolean") {
-          return source[p];
-        }
+      if (this._pendingMouseActivity) {
+        this._notePointerInput("mouse_keyboard");
       }
 
-      return false;
+      this._pendingTouchActivity = false;
+      this._pendingMouseActivity = false;
     }
 
-    _extractMouseSnapshot(source) {
-      if (!source) {
-        return null;
-      }
-
-      const x = this._toNumber(
-        source.mouseX ?? source.x ?? source.clientX ?? source.pointerX,
-        Number.NaN
-      );
-      const y = this._toNumber(
-        source.mouseY ?? source.y ?? source.clientY ?? source.pointerY,
-        Number.NaN
-      );
-
-      const hasPos = Number.isFinite(x) && Number.isFinite(y);
-      const leftDown = this._readMouseButton(source, 0, ["left", "lmb"]);
-      const middleDown = this._readMouseButton(source, 1, ["middle", "mmb"]);
-      const rightDown = this._readMouseButton(source, 2, ["right", "rmb"]);
-
-      return {
-        hasPos,
-        x: hasPos ? x : 0,
-        y: hasPos ? y : 0,
-        anyDown: !!(leftDown || middleDown || rightDown),
-      };
+    // Pointing hides the focus highlight; focus itself is kept for the next nav input.
+    _notePointerInput(mode) {
+      this._keyboardConfirmArmed = false;
+      this._setInputMode(mode);
+      this._setNavVisible(false);
     }
 
-    _snapshotFromRuntimeMouse() {
-      const mouse = this.runtime?.mouse;
-      const snapshot = this._extractMouseSnapshot(mouse);
-      if (!snapshot) {
-        return null;
-      }
-
-      if (snapshot.hasPos || snapshot.anyDown) {
-        return snapshot;
-      }
-
-      return null;
+    // Directional/confirm input from a gamepad or keys shows the focus highlight.
+    _noteNavInput(mode) {
+      this._setInputMode(mode);
+      this._setNavVisible(true);
     }
 
-    _snapshotFromMouseObject() {
-      const mouseObj = this._resolveObjectInstance(this._mouseObjectName);
-      const snapshot = this._extractMouseSnapshot(mouseObj);
-      if (!snapshot) {
-        return null;
+    _setNavVisible(visible) {
+      const next = !!visible;
+      if (next === this._navVisible) {
+        return;
       }
-
-      if (snapshot.hasPos || snapshot.anyDown) {
-        return snapshot;
-      }
-
-      return null;
-    }
-
-    _getMouseSnapshot() {
-      // Prefer runtime mouse, then Mouse addon object.
-      return this._snapshotFromRuntimeMouse() || this._snapshotFromMouseObject();
-    }
-
-    _extractTouchSnapshot(source) {
-      if (!source) {
-        return null;
-      }
-
-      let count = 0;
-
-      if (typeof source.getTouchCount === "function") {
-        count = this._toNumber(source.getTouchCount(), 0);
-      } else if (Array.isArray(source.touches)) {
-        count = source.touches.length;
-      } else if (typeof source.touchCount === "number") {
-        count = source.touchCount;
-      } else if (typeof source.isInTouch === "function") {
-        count = source.isInTouch() ? 1 : 0;
-      } else if (typeof source.isTouching === "boolean") {
-        count = source.isTouching ? 1 : 0;
-      }
-
-      const touchCount = Math.max(0, Math.floor(this._toNumber(count, 0)));
-
-      return {
-        count: touchCount,
-        active: touchCount > 0,
-      };
-    }
-
-    _snapshotFromTouchObjectType() {
-      const touchType = this._resolveObjectType(this._touchObjectName);
-      if (!touchType) {
-        return null;
-      }
-      return this._extractTouchSnapshot(touchType);
-    }
-
-    _snapshotFromRuntimeTouch() {
-      const touch = this.runtime?.touch;
-      const snapshot = this._extractTouchSnapshot(touch);
-      if (!snapshot) {
-        return null;
-      }
-
-      if (snapshot.active) {
-        return snapshot;
-      }
-
-      // Keep zero-count snapshots so release edges are still visible to state tracking.
-      return snapshot;
-    }
-
-    _snapshotFromTouchObject() {
-      const touchObj = this._resolveObjectInstance(this._touchObjectName);
-      return this._extractTouchSnapshot(touchObj);
-    }
-
-    _getTouchSnapshot() {
-      // Prefer runtime touch, then Touch object-type interface, then instance fallback.
-      return (
-        this._snapshotFromRuntimeTouch() ||
-        this._snapshotFromTouchObjectType() ||
-        this._snapshotFromTouchObject()
-      );
+      this._navVisible = next;
+      this._debug("nav visible", next);
+      this._hub["emit"]("navvisible", next);
     }
 
     _onTouchStartEdge(count) {
@@ -1091,37 +1167,39 @@ export default function (parentClass) {
 
       const snapshot = this._getGamepadSnapshot();
       if (!snapshot) {
-        this._setHeldDirection("");
+        this._gamepadHeldDirection = "";
+        this._gamepadAxisDirection = "";
         return;
       }
 
-      let navDirection = "";
-
-      const isPressed = (index) => {
+      const isDown = (name) => {
+        const index = GAMEPAD_BUTTON_INDEX[this._normalizeButtonName(name, "")] ?? -1;
         if (index < 0) {
           return false;
         }
-        return !!snapshot.buttons?.[index];
+        return (
+          !!snapshot.buttons?.[index] || this._toNumber(snapshot.buttonValues?.[index], 0) > 0.5
+        );
       };
 
-      const buttonValue = (index) => {
-        if (index < 0) {
-          return 0;
-        }
-        return this._toNumber(snapshot.buttonValues?.[index], isPressed(index) ? 1 : 0);
-      };
-
+      // Edges are computed once per button per tick, so the confirm button and a hotkey
+      // bound to the same button both see the press.
+      const edges = new Map();
       const justPressed = (name) => {
         const normalized = this._normalizeButtonName(name, "");
-        const index = GAMEPAD_BUTTON_INDEX[normalized] ?? -1;
-        const pressed = isPressed(index) || buttonValue(index) > 0.5;
+        if (edges.has(normalized)) {
+          return edges.get(normalized);
+        }
+        const pressed = isDown(normalized);
         const wasPressed = !!this._previousButtons.get(normalized);
         this._previousButtons.set(normalized, pressed);
-        return pressed && !wasPressed;
+        const edge = pressed && !wasPressed;
+        edges.set(normalized, edge);
+        return edge;
       };
 
       if (justPressed(this._confirmButton)) {
-        this._setInputMode("gamepad");
+        this._noteNavInput("gamepad");
         this._activateFocused();
       }
 
@@ -1130,33 +1208,35 @@ export default function (parentClass) {
         this._requestBack("gamepad");
       }
 
-      if (justPressed("up")) navDirection = "up";
-      else if (justPressed("down")) navDirection = "down";
-      else if (justPressed("left")) navDirection = "left";
-      else if (justPressed("right")) navDirection = "right";
-
-      if (navDirection) {
-        this._setInputMode("gamepad");
-        this._triggerNavigation(navDirection);
-        this._setHeldDirection(navDirection);
-      } else {
-        const axisX = this._toNumber(snapshot.axes?.[0], 0);
-        const axisY = this._toNumber(snapshot.axes?.[1], 0);
-        const deadzone = this._getEffectiveGamepadDeadzone();
-        const axisDirection = this._directionFromAxisWithDeadzone(axisX, axisY, deadzone);
-        this._axisX = axisX;
-        this._axisY = axisY;
-
-        if (axisDirection) {
-          this._setInputMode("gamepad");
-          if (axisDirection !== this._heldDirection) {
-            this._triggerNavigation(axisDirection);
-          }
-          this._setHeldDirection(axisDirection);
-        } else {
-          this._setHeldDirection("");
+      let dpadHeld = "";
+      for (const direction of ["up", "down", "left", "right"]) {
+        if (justPressed(direction)) {
+          this._noteNavInput("gamepad");
+          this._triggerNavigation(direction);
+        }
+        if (!dpadHeld && isDown(direction)) {
+          dpadHeld = direction;
         }
       }
+
+      const axisX = this._toNumber(snapshot.axes?.[0], 0);
+      const axisY = this._toNumber(snapshot.axes?.[1], 0);
+      const axisDirection = this._directionFromAxisWithDeadzone(
+        axisX,
+        axisY,
+        this._getEffectiveGamepadDeadzone()
+      );
+      this._axisX = axisX;
+      this._axisY = axisY;
+
+      if (axisDirection) {
+        this._noteNavInput("gamepad");
+        if (!dpadHeld && axisDirection !== this._gamepadAxisDirection) {
+          this._triggerNavigation(axisDirection);
+        }
+      }
+      this._gamepadAxisDirection = axisDirection;
+      this._gamepadHeldDirection = dpadHeld || axisDirection;
 
       this._pollHotkeysFromGamepad(justPressed);
     }
@@ -1181,24 +1261,34 @@ export default function (parentClass) {
       return !groupName || groupName === this._activeGroupName;
     }
 
+    // Edge-tracks one key by KeyboardEvent.code under its own marker.
+    _readKey(keyboard, code, marker = code) {
+      const down = !!keyboard.isKeyDown(code);
+      const wasDown = this._previousKeys.has(marker);
+      if (down) {
+        this._previousKeys.add(marker);
+      } else {
+        this._previousKeys.delete(marker);
+      }
+      return { down, pressed: down && !wasDown };
+    }
+
     _pollKeyboard() {
       const keyboard = this._getKeyboardSnapshot();
       if (!keyboard) {
+        this._keyboardHeldDirection = "";
         return;
       }
 
-      const isBackDown = !!keyboard.isKeyDown(this._backKey);
-      const wasBackDown = this._previousKeys.has(this._backKey);
-
-      if (isBackDown) {
-        this._previousKeys.add(this._backKey);
-      } else {
-        this._previousKeys.delete(this._backKey);
-      }
-
-      if (isBackDown && !wasBackDown) {
+      if (this._readKey(keyboard, this._backKey, `back:${this._backKey}`).pressed) {
         this._setInputMode("mouse_keyboard");
         this._requestBack("keyboard");
+      }
+
+      if (this._keyboardNavigation) {
+        this._pollKeyboardNavigation(keyboard);
+      } else {
+        this._keyboardHeldDirection = "";
       }
 
       for (const [hotkeyId, def] of this._hotkeys.entries()) {
@@ -1209,17 +1299,7 @@ export default function (parentClass) {
           continue;
         }
 
-        const down = !!keyboard.isKeyDown(def.key);
-        const marker = `hk:${hotkeyId}`;
-        const wasDown = this._previousKeys.has(marker);
-
-        if (down) {
-          this._previousKeys.add(marker);
-        } else {
-          this._previousKeys.delete(marker);
-        }
-
-        if (down && !wasDown) {
+        if (this._readKey(keyboard, def.key, `hk:${hotkeyId}`).pressed) {
           this._setInputMode("mouse_keyboard");
           this._activeHotkeyID = hotkeyId;
           this._trigger("OnHotkeyPressed");
@@ -1227,33 +1307,39 @@ export default function (parentClass) {
       }
     }
 
-    _pollMouse() {
-      const mouse = this._getMouseSnapshot();
-      if (!mouse) {
-        return;
+    _pollKeyboardNavigation(keyboard) {
+      let held = "";
+      for (const [code, direction] of KEY_DIRECTIONS) {
+        const key = this._readKey(keyboard, code, `nav:${code}`);
+        if (key.pressed) {
+          this._keyboardConfirmArmed = true;
+          this._noteNavInput("mouse_keyboard");
+          this._triggerNavigation(direction);
+        }
+        if (!held && key.down) {
+          held = direction;
+        }
+      }
+      this._keyboardHeldDirection = held;
+
+      if (this._readKey(keyboard, "Tab", "nav:Tab").pressed) {
+        const shift = !!(keyboard.isKeyDown("ShiftLeft") || keyboard.isKeyDown("ShiftRight"));
+        this._keyboardConfirmArmed = true;
+        this._noteNavInput("mouse_keyboard");
+        this._triggerSequentialNavigation(shift ? -1 : 1);
       }
 
-      let moved = false;
-      if (mouse.hasPos) {
-        moved =
-          !this._hasLastMousePos ||
-          mouse.x !== this._lastMouseX ||
-          mouse.y !== this._lastMouseY;
+      // Enter/Space only activate once the player has navigated with keys since they
+      // last pointed, so Space-to-jump on a HUD screen never clicks a button.
+      let confirmed = false;
+      for (const code of CONFIRM_KEYS) {
+        const key = this._readKey(keyboard, code, `nav:${code}`);
+        if (key.pressed && !confirmed && this._keyboardConfirmArmed && this._navVisible) {
+          confirmed = true;
+          this._setInputMode("mouse_keyboard");
+          this._activateFocused();
+        }
       }
-
-      const mousePressedEdge = mouse.anyDown && !this._mouseAnyDownPrev;
-
-      if (moved || mousePressedEdge) {
-        this._setInputMode("mouse_keyboard");
-      }
-
-      if (mouse.hasPos) {
-        this._lastMouseX = mouse.x;
-        this._lastMouseY = mouse.y;
-        this._hasLastMousePos = true;
-      }
-
-      this._mouseAnyDownPrev = mouse.anyDown;
     }
 
     _applyAutoFocusPolicy() {
@@ -1265,25 +1351,6 @@ export default function (parentClass) {
       this._ensureValidFocus();
     }
 
-    _pollTouch() {
-      const touch = this._getTouchSnapshot();
-      if (!touch) {
-        return;
-      }
-
-      if (this._touchCountPrev <= 0 && touch.count > 0) {
-        this._onTouchStartEdge(touch.count);
-      } else if (this._touchCountPrev > 0 && touch.count <= 0) {
-        this._onTouchEndEdge();
-      }
-
-      if (touch.active) {
-        this._setInputMode("touch");
-      }
-
-      this._touchCountPrev = touch.count;
-    }
-
     _setInputMode(mode) {
       const next = this._normalizeInputMode(mode);
       if (next === this._inputMode) {
@@ -1293,6 +1360,7 @@ export default function (parentClass) {
       this._previousInputMode = this._inputMode;
       this._inputMode = next;
       this._debug("input mode", `${this._previousInputMode} -> ${this._inputMode}`);
+      this._hub["emit"]("mode", { "mode": this._inputMode, "previous": this._previousInputMode });
       this._trigger("OnInputModeChanged");
     }
 
@@ -1359,7 +1427,10 @@ export default function (parentClass) {
       console.log(`[UIForge] ${topic}: ${value}`);
     }
 
-    _register(uid, groupName, order) {
+    // opts.fromLayer marks a group name that is just the element's own layer name (sent
+    // by ButtonKit when its focus group is blank). Such entries also join any active group
+    // named after an ancestor layer, so buttons on a screen's sublayer still belong to it.
+    _register(uid, groupName, order, opts) {
       const uidNum = Math.floor(this._toNumber(uid, -1));
       if (uidNum < 0) {
         return;
@@ -1367,8 +1438,10 @@ export default function (parentClass) {
 
       // Blank group names optionally resolve to the instance layer for zero-config setup.
       let resolvedGroup = String(groupName ?? "").trim();
+      let fromLayer = !!opts?.fromLayer;
       if (!resolvedGroup && this._autoLayerGrouping) {
-        const inst = this.runtime.getInstanceByUID(uidNum);
+        fromLayer = true;
+        const inst = this.runtime.getInstanceByUid(uidNum);
         resolvedGroup = String(inst?.layer?.name ?? "").trim();
       }
 
@@ -1384,6 +1457,7 @@ export default function (parentClass) {
       group.set(uidNum, {
         uid: uidNum,
         order: this._toNumber(order, 0),
+        fromLayer,
       });
 
       this._ensureValidFocus();
@@ -1542,14 +1616,16 @@ export default function (parentClass) {
       this._setInputMode("gamepad");
 
       if (b === this._confirmButton) {
+        this._noteNavInput("gamepad");
         this._activateFocused();
       }
       if (b === this._backButton) {
         this._requestBack("gamepad");
       }
       if (b === "up" || b === "down" || b === "left" || b === "right") {
+        this._noteNavInput("gamepad");
         this._triggerNavigation(b);
-        this._setHeldDirection(b);
+        this._manualHeldDirection = b;
       }
 
       for (const [hotkeyId, def] of this._hotkeys.entries()) {
@@ -1570,8 +1646,8 @@ export default function (parentClass) {
 
       const b = this._normalizeGamepadBindingName(button, "");
       this._pressedButtons.delete(b);
-      if (this._heldDirection === b) {
-        this._setHeldDirection("");
+      if (this._manualHeldDirection === b) {
+        this._manualHeldDirection = "";
       }
     }
 
@@ -1595,14 +1671,12 @@ export default function (parentClass) {
         this._getEffectiveGamepadDeadzone()
       );
       if (direction) {
-        this._setInputMode("gamepad");
-        if (direction !== this._heldDirection) {
+        this._noteNavInput("gamepad");
+        if (direction !== this._manualHeldDirection) {
           this._triggerNavigation(direction);
         }
-        this._setHeldDirection(direction);
-      } else {
-        this._setHeldDirection("");
       }
+      this._manualHeldDirection = direction;
     }
 
     _notifyTouchStart() {
@@ -1613,7 +1687,7 @@ export default function (parentClass) {
         this._onTouchStartEdge(1);
       }
       this._touchCountPrev = 1;
-      this._setInputMode("touch");
+      this._notePointerInput("touch");
     }
 
     _notifyTouchEnd() {
@@ -1634,6 +1708,7 @@ export default function (parentClass) {
       }
       this._enabled = next;
       if (!this._enabled) {
+        this._manualHeldDirection = "";
         this._setHeldDirection("");
       }
       this._debug("enabled", this._enabled);
@@ -1745,6 +1820,7 @@ export default function (parentClass) {
             { name: "$groupDepth", value: this._focusStack.length },
             { name: "$enabled", value: this._enabled },
             { name: "$followingUIDirector", value: this._followUIDirector },
+            { name: "$navVisible", value: this._navVisible },
           ],
         },
       ];

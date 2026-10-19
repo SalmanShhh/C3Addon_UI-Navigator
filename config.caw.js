@@ -83,6 +83,7 @@ export const info = {
   },
 };
 
+// Keyboard Navigation (index 12) is appended at the end for compatibility.
 // Most projects only touch Setup. Advanced has working defaults. Confirm/back
 // buttons, repeat timing, deadzone, and spatial bias live in Set input keys /
 // Set nav feel so the panel stays small. Property order here must stay in sync
@@ -153,7 +154,7 @@ export const properties = [
       initialValue: true,
     },
     name: "Poll Touch",
-    desc: "Read the Touch object each tick for input-mode switching.",
+    desc: "Switch to touch input mode when the screen is touched (uses pointer events).",
   },
   {
     type: PROPERTY_TYPE.TEXT,
@@ -180,7 +181,7 @@ export const properties = [
       initialValue: "Touch",
     },
     name: "Touch Object",
-    desc: "Runtime object name for the C3 Touch object. Change only if you renamed it.",
+    desc: "No longer used: touch is detected from pointer events, so renaming the Touch object is safe. Kept for compatibility.",
   },
   {
     type: PROPERTY_TYPE.CHECK,
@@ -199,5 +200,15 @@ export const properties = [
     },
     name: "Enabled",
     desc: "When off, UIForge stops routing input. Toggle live with Set enabled.",
+  },
+  // Appended after Enabled so existing projects keep their property indices.
+  {
+    type: PROPERTY_TYPE.CHECK,
+    id: "keyboardNavigation",
+    options: {
+      initialValue: true,
+    },
+    name: "Keyboard Navigation",
+    desc: "Arrow keys and Tab/Shift+Tab move focus; Enter/Space activate while the focus highlight is showing. Turn off if your game uses these keys while a screen is active.",
   },
 ];

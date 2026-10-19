@@ -44,7 +44,7 @@
           },
           "pollTouch": {
             "name": "Poll Touch",
-            "desc": "Read the Touch object each tick for input-mode switching."
+            "desc": "Switch to touch input mode when the screen is touched (uses pointer events)."
           },
           "uidirectorObject": {
             "name": "UIDirector Object",
@@ -56,7 +56,7 @@
           },
           "touchObject": {
             "name": "Touch Object",
-            "desc": "Runtime object name for the C3 Touch object. Change only if you renamed it."
+            "desc": "No longer used: touch is detected from pointer events, so renaming the Touch object is safe. Kept for compatibility."
           },
           "debugMode": {
             "name": "Debug Mode",
@@ -65,6 +65,10 @@
           "enabled": {
             "name": "Enabled",
             "desc": "When off, UIForge stops routing input. Toggle live with Set enabled."
+          },
+          "keyboardNavigation": {
+            "name": "Keyboard Navigation",
+            "desc": "Arrow keys and Tab/Shift+Tab move focus; Enter/Space activate while the focus highlight is showing. Turn off if your game uses these keys while a screen is active."
           }
         },
         "actions": {
@@ -307,6 +311,12 @@
               }
             }
           },
+          "IsNavVisible": {
+            "list-name": "Is focus highlight visible",
+            "display-text": "Is focus highlight visible",
+            "description": "True while the player navigates with a gamepad or keys, so the focused element should look highlighted. Turns off when they use the mouse or touch.",
+            "params": {}
+          },
           "OnFocusChanged": {
             "list-name": "On focus changed",
             "display-text": "On focus changed",
@@ -385,7 +395,7 @@
         "expressions": {
           "Direction": {
             "translated-name": "Direction",
-            "description": "Last navigation direction (\"up\", \"down\", \"left\", \"right\"). Valid inside On navigated.",
+            "description": "Last navigation direction (\"up\", \"down\", \"left\", \"right\", or \"next\"/\"previous\" for Tab). Valid inside On navigated.",
             "params": {}
           },
           "FocusedUID": {

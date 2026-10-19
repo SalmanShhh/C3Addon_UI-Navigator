@@ -1,11 +1,28 @@
 <img src="./src/icon.svg" width="100" /><br>
 # UIForge
 <i>Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.</i> <br>
-### Version 1.1.0.1
+### Version 1.2.0.0
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.1.0.1.c3addon/salmanshh_uiforge-1.1.0.1.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.2.0.0.c3addon/salmanshh_uiforge-1.2.0.0.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases) </sub> <br>
+
+#### What's New in 1.2.0.0
+- **Added:** Keyboard navigation: arrow keys and Tab/Shift+Tab move focus; Enter/Space activate after the player has navigated with keys (new Keyboard Navigation property, on by default).
+- **Added:** Is focus highlight visible condition: true while navigating with a gamepad or keys, off once the mouse or touch is used.
+- **Added:** Shared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.
+- **Added:** Buttons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).
+- **Added:** Set nav neighbour (ButtonKit) now overrides spatial/ordered navigation.
+- **Changed:** Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.
+- **Changed:** Elements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
+- **Changed:** Held-direction repeat now fires On navigated for every repeated move.
+- **Fixed:** UIForge threw an error as soon as a focus group had elements (wrong runtime method name).
+- **Fixed:** On navigated never fired.
+- **Fixed:** Moving the mouse or touching the screen never switched the input mode.
+- **Fixed:** Holding the D-pad or an arrow key never repeated.
+- **Fixed:** A hotkey bound to the gamepad confirm button never fired.
+
+<sub>[View full changelog](#changelog)</sub>
 
 ---
 <b><u>Author:</u></b> SalmanShh <br>
@@ -46,12 +63,13 @@ npm run dev
 | Follow UIDirector | Push/pop focus groups to match UIDirector's active screen. | check |
 | Group By Layer | Behaviors registered with a blank focus group use their C3 layer name. | check |
 | Poll Gamepad | Read the Gamepad object each tick for navigation, confirm, and back. | check |
-| Poll Touch | Read the Touch object each tick for input-mode switching. | check |
+| Poll Touch | Switch to touch input mode when the screen is touched (uses pointer events). | check |
 | UIDirector Object | Optional fallback object name for UIDirector. UIForge auto-detects UIDirector by its addon id, so renaming the object no longer breaks the link — leave this at the default unless auto-detection ever fails. | text |
 | Gamepad Object | Runtime object name for the C3 Gamepad object. Change only if you renamed it. | text |
-| Touch Object | Runtime object name for the C3 Touch object. Change only if you renamed it. | text |
+| Touch Object | No longer used: touch is detected from pointer events, so renaming the Touch object is safe. Kept for compatibility. | text |
 | Debug Mode | Expose UIForge state ($inputMode, $focusedUID, ...) in the C3 debugger and log routing events. | check |
 | Enabled | When off, UIForge stops routing input. Toggle live with Set enabled. | check |
+| Keyboard Navigation | Arrow keys and Tab/Shift+Tab move focus; Enter/Space activate while the focus highlight is showing. Turn off if your game uses these keys while a screen is active. | check |
 
 
 ---
@@ -82,6 +100,7 @@ npm run dev
 | --- | --- | --- |
 | Is enabled | True while UIForge is routing input. |  |
 | Is focused | True when the given element holds focus. | UID *(number)* <br> |
+| Is focus highlight visible | True while the player navigates with a gamepad or keys, so the focused element should look highlighted. Turns off when they use the mouse or touch. |  |
 | On focus changed | Triggered when focus moves to another element or is cleared. |  |
 | On navigated | Triggered when a directional navigation move changes focus. |  |
 | Is group active | True when the named group is on top of the focus stack. | Group *(string)* <br> |
@@ -97,7 +116,7 @@ npm run dev
 ## Expressions
 | Expression | Description | Return Type | Params
 | --- | --- | --- | --- |
-| Direction | Last navigation direction ("up", "down", "left", "right"). Valid inside On navigated. | string |  | 
+| Direction | Last navigation direction ("up", "down", "left", "right", or "next"/"previous" for Tab). Valid inside On navigated. | string |  | 
 | FocusedUID | Focused element's UID, or -1 when nothing is focused. | number |  | 
 | PreviousFocusUID | UID that was focused before the last focus change, or -1. | number |  | 
 | ActiveGroup | Name of the top focus group, or empty string when none is active. | string |  | 
@@ -111,6 +130,21 @@ npm run dev
 
 ---
 ## Changelog
+
+**1.2.0.0**
+- **Added:** Keyboard navigation: arrow keys and Tab/Shift+Tab move focus; Enter/Space activate after the player has navigated with keys (new Keyboard Navigation property, on by default).
+- **Added:** Is focus highlight visible condition: true while navigating with a gamepad or keys, off once the mouse or touch is used.
+- **Added:** Shared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.
+- **Added:** Buttons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).
+- **Added:** Set nav neighbour (ButtonKit) now overrides spatial/ordered navigation.
+- **Changed:** Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.
+- **Changed:** Elements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
+- **Changed:** Held-direction repeat now fires On navigated for every repeated move.
+- **Fixed:** UIForge threw an error as soon as a focus group had elements (wrong runtime method name).
+- **Fixed:** On navigated never fired.
+- **Fixed:** Moving the mouse or touching the screen never switched the input mode.
+- **Fixed:** Holding the D-pad or an arrow key never repeated.
+- **Fixed:** A hotkey bound to the gamepad confirm button never fired.
 
 **1.1.0.1**
 
