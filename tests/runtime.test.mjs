@@ -54,7 +54,7 @@ function props(overrides = {}) {
   return Object.values(p);
 }
 
-function world({ instances = [], propOverrides = {}, withGamepad = false } = {}) {
+function world({ instances = [], propOverrides = {}, withGamepad = false, layoutLayers = null } = {}) {
   const keys = new Set();
   const listeners = {};
   const gamepadListeners = {};
@@ -71,6 +71,7 @@ function world({ instances = [], propOverrides = {}, withGamepad = false } = {})
     getInstanceByUid: (u) => instances.find((i) => i.uid === u) ?? null,
     addEventListener(ev, cb) { (listeners[ev] ??= []).push(cb); },
     removeEventListener(ev, cb) { listeners[ev] = (listeners[ev] ?? []).filter((f) => f !== cb); },
+    layout: layoutLayers ? { getLayer: (n) => (layoutLayers.includes(n) ? { name: n } : null) } : undefined,
   };
   const triggered = [];
   class FakeBase {
@@ -324,6 +325,176 @@ test("save/load keeps the from-layer flag", () => {
   env.inst._loadFromJson(data);
   env.inst._pushFocusGroup("Menu");
   assert(env.inst._focusedUID === btn.uid, "still joins the screen group after load");
+});
+
+// ── Following UIDirector through the hub ───────────────────────────────────────────
+
+// A stand-in for UIDirector 1.4's hub API: holds screens/popups and publishes snapshots.
+function fakeDirector() {
+  const hub = globalThis[HUB_KEY];
+  const state = { screens: [], popups: [], calls: [] };
+  const snapshot = (reason) => ({
+    screens: [...state.screens],
+    popups: state.popups.map((p) => ({ ...p })),
+    layout: "L1",
+    reason,
+  });
+  const api = {
+    getSnapshot: () => snapshot("query"),
+    goBack: () => { state.calls.push("goBack"); state.screens.pop(); hub["emit"]("stack", snapshot("back")); return true; },
+    closePopup: (name) => { state.calls.push(`closePopup:${name}`); return true; },
+    screenDepth: () => state.screens.length,
+  };
+  hub["setSlot"]("director", api);
+  return {
+    state, api,
+    publish(reason = "test") { hub["emit"]("stack", snapshot(reason)); },
+    ready(layer) { hub["emit"]("ready", { layer }); },
+  };
+}
+
+// Two screens' worth of buttons: "Menu" (3 in a column) and "Settings" (2).
+function screens(extra = {}) {
+  const menuLayer = mkLayer("Menu");
+  const settingsLayer = mkLayer("Settings");
+  const popupLayer = mkLayer("Confirm");
+  const menu = [mkButton(menuLayer, 100, 100), mkButton(menuLayer, 100, 200), mkButton(menuLayer, 100, 300)];
+  const settings = [mkButton(settingsLayer, 300, 100), mkButton(settingsLayer, 300, 200)];
+  const confirm = [mkButton(popupLayer, 500, 100)];
+  const env = world({ instances: [...menu, ...settings, ...confirm], propOverrides: { followUIDirector: true }, ...extra });
+  for (const b of [...menu, ...settings, ...confirm]) env.inst._register(b.uid, "", -1);
+  const director = fakeDirector();
+  return { env, director, menu, settings, confirm, menuLayer, settingsLayer };
+}
+
+test("director snapshots drive the group stack, one OnGroupChanged per change", () => {
+  const { env, director, menu, settings } = screens();
+  director.state.screens = ["Menu"];
+  director.publish("push");
+  env.tick();
+  assert(env.inst._activeGroupName === "Menu" && env.inst._focusedUID === menu[0].uid, "Menu active");
+  director.state.screens = ["Menu", "Settings"];
+  director.publish("push");
+  env.tick();
+  assert(env.inst._activeGroupName === "Settings" && env.inst._focusedUID === settings[0].uid, "Settings active");
+  assert(env.count("OnGroupChanged") === 2, `group changes ${env.count("OnGroupChanged")}`);
+  director.publish("noop"); // same stack again
+  env.tick();
+  assert(env.count("OnGroupChanged") === 2, "no change, no trigger");
+});
+
+test("going back restores the button that was focused on the screen below", () => {
+  const { env, director, menu } = screens();
+  director.state.screens = ["Menu"];
+  director.publish();
+  env.tick();
+  env.tap("ArrowDown"); // focus Menu's second button
+  director.state.screens = ["Menu", "Settings"];
+  director.publish();
+  env.tick();
+  env.tap("Escape");
+  env.tick();
+  assert(director.state.calls.join() === "goBack", `calls ${director.state.calls}`);
+  assert(env.inst._activeGroupName === "Menu", "back on Menu");
+  assert(env.inst._focusedUID === menu[1].uid, "second button restored");
+});
+
+test("reopening a closed screen starts from its first button", () => {
+  const { env, director, settings } = screens();
+  director.state.screens = ["Menu", "Settings"];
+  director.publish();
+  env.tick();
+  env.tap("ArrowDown");
+  assert(env.inst._focusedUID === settings[1].uid, "moved");
+  director.state.screens = ["Menu"];
+  director.publish();
+  env.tick();
+  director.state.screens = ["Menu", "Settings"];
+  director.publish();
+  env.tick();
+  assert(env.inst._focusedUID === settings[0].uid, "fresh start");
+});
+
+test("back on the root screen closes nothing but still fires On back requested", () => {
+  const { env, director } = screens();
+  director.state.screens = ["Menu"];
+  director.publish();
+  env.tick();
+  env.tap("Escape");
+  assert(director.state.calls.length === 0, "no goBack at root");
+  assert(env.count("OnBackRequested") === 1, "event fired");
+});
+
+test("popups become the active group; back closes the top one; closing/timed popups are skipped", () => {
+  const { env, director, confirm } = screens();
+  director.state.screens = ["Menu"];
+  director.state.popups = [{ name: "Confirm", closing: false, timed: false }];
+  director.publish();
+  env.tick();
+  assert(env.inst._activeGroupName === "Confirm" && env.inst._focusedUID === confirm[0].uid, "popup focused");
+  env.tap("Escape");
+  assert(director.state.calls.join() === "closePopup:Confirm", `calls ${director.state.calls}`);
+  director.state.popups = [{ name: "Confirm", closing: true, timed: false }];
+  director.publish();
+  env.tick();
+  assert(env.inst._activeGroupName === "Menu", "closing popup leaves the stack");
+  director.state.popups = [{ name: "Toast", closing: false, timed: true }];
+  director.publish();
+  env.tick();
+  assert(env.inst._activeGroupName === "Menu", "timed toast never takes focus");
+});
+
+test("focus waits for the screen's ready notice when it opens non-interactive", () => {
+  const { env, director, settings, settingsLayer } = screens();
+  settingsLayer.isSelfAndParentsInteractive = false; // opening transition in progress
+  director.state.screens = ["Menu", "Settings"];
+  director.publish();
+  env.tick();
+  assert(env.inst._activeGroupName === "Settings" && env.inst._focusedUID === -1, "nothing focusable yet");
+  settingsLayer.isSelfAndParentsInteractive = true;
+  director.ready("Settings");
+  env.tick();
+  assert(env.inst._focusedUID === settings[0].uid, "focused once ready");
+});
+
+test("groups pushed by hand stay on top of UIDirector's screens", () => {
+  const { env, director } = screens();
+  director.state.screens = ["Menu"];
+  director.publish();
+  env.tick();
+  env.inst._pushFocusGroup("Confirm");
+  director.state.screens = ["Settings"]; // replace screen
+  director.publish("replace");
+  env.tick();
+  assert(env.inst._focusStack.join() === "Settings,Confirm", `stack ${env.inst._focusStack}`);
+  assert(env.inst._activeGroupName === "Confirm", "manual group still active");
+});
+
+test("screens from another layout are ignored", () => {
+  const { env, director } = screens({ layoutLayers: ["Menu"] });
+  director.state.screens = ["OldLayoutScreen", "Menu"];
+  director.publish("layoutStart");
+  env.tick();
+  assert(env.inst._focusStack.join() === "Menu", `stack ${env.inst._focusStack}`);
+});
+
+test("Follow UIDirector off ignores snapshots", () => {
+  const { env, director } = screens();
+  env.inst._followUIDirector = false;
+  director.state.screens = ["Menu"];
+  director.publish();
+  env.tick();
+  assert(env.inst._focusStack.length === 0, "not followed");
+});
+
+test("a pre-1.2 save treats its whole stack as UIDirector's", () => {
+  const { env, director } = screens();
+  env.inst._loadFromJson({ focusStack: ["Menu", "Settings"], focusGroups: [] });
+  assert(env.inst._directorGroupCount === 2, "all director-owned");
+  director.state.screens = ["Menu"];
+  director.publish("load");
+  env.tick();
+  assert(env.inst._focusStack.join() === "Menu", `stack ${env.inst._focusStack}`);
 });
 
 // ── Runner ─────────────────────────────────────────────────────────────────────────

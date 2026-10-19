@@ -154,6 +154,30 @@ export default function (parentClass) {
       this._routerApi = this._createRouterApi();
       this._hub["setSlot"]("router", this._routerApi);
 
+      // UIDirector publishes its screen/popup stack on the hub. Snapshots and "ready"
+      // notices are queued and applied at the start of the next tick, so group and focus
+      // triggers never fire from inside another addon's action.
+      // _directorGroupCount = how many groups at the bottom of _focusStack mirror
+      // UIDirector; groups pushed with Push group sit above them and are kept.
+      this._directorGroupCount = 0;
+      this._pendingDirectorSnapshot = null;
+      this._pendingReadyLayers = new Set();
+      // Last focused UID per group still on the stack, restored when it is on top again.
+      this._groupFocusMemory = new Map();
+      this._hubUnsubscribers = [
+        this._hub["on"]("stack", (snapshot) => {
+          this._pendingDirectorSnapshot = snapshot;
+        }),
+        this._hub["on"]("ready", (payload) => {
+          this._pendingReadyLayers.add(String(payload?.["layer"] ?? ""));
+        }),
+        this._hub["on"]("slot:director", (api) => {
+          if (api && typeof api["getSnapshot"] === "function") {
+            this._pendingDirectorSnapshot = api["getSnapshot"]();
+          }
+        }),
+      ];
+
       // _tick drives polling/sync and _tick2 handles held-direction repeat.
       this._setTicking(true);
       this._setTicking2(true);
@@ -202,9 +226,17 @@ export default function (parentClass) {
       this._ensureRouterSlot();
 
       // Screen-following mirrors UIDirector's stack and is independent of input
-      // routing, so it keeps running even while UIForge is disabled.
+      // routing, so it keeps running even while UIForge is disabled. A UIDirector that
+      // publishes on the hub is followed from its snapshots; older versions are polled.
       if (this._followUIDirector) {
-        this._pollUIDirector();
+        if (this._getDirectorApi()) {
+          this._applyDirectorUpdates();
+        } else {
+          this._pollUIDirector();
+        }
+      } else {
+        this._pendingDirectorSnapshot = null;
+        this._pendingReadyLayers.clear();
       }
 
       // When disabled, UIForge stops routing input entirely.
@@ -249,6 +281,9 @@ export default function (parentClass) {
     _release() {
       this._unbindGamepadObjectEvents();
       this._listenToRuntimePointers(false);
+      for (const unsubscribe of this._hubUnsubscribers ?? []) {
+        unsubscribe();
+      }
       this._hub?.["clearSlot"]("router", this._routerApi);
       super._release();
       this._focusGroups.clear();
@@ -269,6 +304,7 @@ export default function (parentClass) {
           ]
         ),
         focusStack: [...this._focusStack],
+        directorGroupCount: this._directorGroupCount,
         focusedUID: this._focusedUID,
         previousFocusUID: this._previousFocusUID,
         previousGroup: this._previousGroupName,
@@ -295,6 +331,13 @@ export default function (parentClass) {
       }
 
       this._focusStack = Array.isArray(o.focusStack) ? [...o.focusStack] : [];
+      // Saves from before 1.2 mirrored UIDirector by polling, so their whole stack came
+      // from it; the next UIDirector snapshot (sent on afterload) replaces that part.
+      this._directorGroupCount = Math.min(
+        this._focusStack.length,
+        Math.max(0, Math.floor(this._toNumber(o.directorGroupCount, this._focusStack.length)))
+      );
+      this._groupFocusMemory.clear();
       this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
       this._previousGroupName = String(o.previousGroup ?? "");
       this._focusedUID = this._toNumber(o.focusedUID, -1);
@@ -502,6 +545,9 @@ export default function (parentClass) {
 
       if (this._focusedUID >= 0) {
         this._setBehaviorFocused(this._focusedUID, true);
+        if (this._activeGroupName) {
+          this._groupFocusMemory.set(this._activeGroupName, this._focusedUID);
+        }
       }
 
       // Fire trigger only after state is committed so conditions/expressions see current data.
@@ -895,6 +941,81 @@ export default function (parentClass) {
       this._onGamepadDisconnected = null;
       this._gamepadObjectTypeRef = null;
       this._gamepadEventPads = null;
+    }
+
+    // UIDirector 1.4+ registers this API on the shared hub (see uiHub.js).
+    _getDirectorApi() {
+      const api = this._hub["getSlot"]("director");
+      return api && typeof api["getSnapshot"] === "function" ? api : null;
+    }
+
+    _applyDirectorUpdates() {
+      const snapshot = this._pendingDirectorSnapshot;
+      this._pendingDirectorSnapshot = null;
+      if (snapshot) {
+        this._reconcileDirectorSnapshot(snapshot);
+      }
+
+      // A layer finished opening (or became interactive again after a screen above it
+      // closed): its elements can take focus now.
+      if (this._pendingReadyLayers.size) {
+        const ready = this._pendingReadyLayers.has(this._activeGroupName);
+        this._pendingReadyLayers.clear();
+        if (ready && !this._isInActiveGroup(this._focusedUID)) {
+          this._applyAutoFocusPolicy();
+        }
+      }
+    }
+
+    // Rebuilds the UIDirector-owned bottom of the group stack from a snapshot: screens
+    // (bottom to top), then open popups. Groups pushed with Push group stay on top.
+    // OnGroupChanged fires once, and only when the active group actually changes.
+    _reconcileDirectorSnapshot(snapshot) {
+      const screens = Array.isArray(snapshot?.["screens"]) ? snapshot["screens"] : [];
+      const popups = Array.isArray(snapshot?.["popups"]) ? snapshot["popups"] : [];
+
+      const directorGroups = [];
+      for (const name of screens) {
+        const layerName = String(name ?? "");
+        // UIDirector keeps its stack across layouts; skip screens this layout lacks.
+        if (layerName && this._layerExists(layerName)) {
+          directorGroups.push(layerName);
+        }
+      }
+      for (const popup of popups) {
+        const layerName = String(popup?.["name"] ?? "");
+        // Closing popups and timed toasts never take focus.
+        if (layerName && !popup["closing"] && !popup["timed"] && this._layerExists(layerName)) {
+          directorGroups.push(layerName);
+        }
+      }
+
+      const manualGroups = this._focusStack.slice(this._directorGroupCount);
+      const nextStack = [...directorGroups, ...manualGroups];
+      const nextTop = nextStack[nextStack.length - 1] ?? "";
+      const previousTop = this._activeGroupName;
+
+      this._focusStack = nextStack;
+      this._directorGroupCount = directorGroups.length;
+      this._pruneFocusMemory();
+
+      if (nextTop === previousTop) {
+        return;
+      }
+
+      this._previousGroupName = previousTop;
+      this._activeGroupName = nextTop;
+      this._debug("director sync", `${previousTop} -> ${nextTop} (${snapshot?.["reason"] ?? ""})`);
+      this._applyAutoFocusPolicy();
+      this._trigger("OnGroupChanged");
+    }
+
+    _layerExists(layerName) {
+      const layout = this.runtime.layout;
+      if (!layout || typeof layout.getLayer !== "function") {
+        return true;
+      }
+      return !!layout.getLayer(layerName);
     }
 
     _pollUIDirector() {
@@ -1342,13 +1463,29 @@ export default function (parentClass) {
       }
     }
 
+    // Runs when the active group changes. A group returning to the top (e.g. after
+    // closing the screen above it) gets back the element it last had focused.
     _applyAutoFocusPolicy() {
+      const entries = this._getActiveGroupEntries();
+      const remembered = this._groupFocusMemory.get(this._activeGroupName);
+      if (remembered !== undefined && entries.some((e) => e.uid === remembered)) {
+        this._setFocusInternal(remembered);
+        return;
+      }
       if (this._autoFocusFirst) {
-        const entries = this._getActiveGroupEntries();
         this._setFocusInternal(entries[0]?.uid ?? -1);
         return;
       }
       this._ensureValidFocus();
+    }
+
+    // Forget focus for groups that left the stack, so reopening a screen starts fresh.
+    _pruneFocusMemory() {
+      for (const groupName of this._groupFocusMemory.keys()) {
+        if (!this._focusStack.includes(groupName)) {
+          this._groupFocusMemory.delete(groupName);
+        }
+      }
     }
 
     _setInputMode(mode) {
@@ -1378,6 +1515,21 @@ export default function (parentClass) {
     }
 
     _invokeUIDirectorBack() {
+      // UIDirector 1.4+: close the top popup first, then go back a screen, but never
+      // close the root screen (On back requested has already fired for pause menus).
+      const director = this._getDirectorApi();
+      if (director) {
+        const snapshot = director["getSnapshot"]();
+        const popups = (snapshot?.["popups"] ?? []).filter((p) => !p["closing"] && !p["timed"]);
+        const top = popups[popups.length - 1];
+        if (top) {
+          director["closePopup"](top["name"]);
+        } else if (director["screenDepth"]() > 1) {
+          director["goBack"]();
+        }
+        return;
+      }
+
       const uiDirector = this._resolveUIDirectorInstance();
       if (!uiDirector) {
         return;
@@ -1528,8 +1680,10 @@ export default function (parentClass) {
       }
 
       this._previousGroupName = this._focusStack.pop() ?? "";
+      this._directorGroupCount = Math.min(this._directorGroupCount, this._focusStack.length);
       this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
       this._debug("group pop", `${this._previousGroupName} -> ${this._activeGroupName}`);
+      this._pruneFocusMemory();
 
       this._applyAutoFocusPolicy();
 
@@ -1540,8 +1694,10 @@ export default function (parentClass) {
       const had = this._activeGroupName !== "" || this._focusStack.length > 0;
       this._previousGroupName = this._activeGroupName;
       this._focusStack.length = 0;
+      this._directorGroupCount = 0;
       this._activeGroupName = "";
       this._setFocusInternal(-1);
+      this._groupFocusMemory.clear();
       this._debug("groups cleared", this._previousGroupName);
 
       // Clearing collapses the stack to no active group; surface it as a change.
