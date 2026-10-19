@@ -145,6 +145,23 @@ export default function (parentClass) {
       // a controller-only player sees where focus is before their first input.
       this._navVisible = true;
 
+      // Key presses also arrive as runtime "keydown" events and are queued per tick, so a
+      // tap shorter than one frame (down and up between two ticks) still counts as a press.
+      this._pendingKeyPresses = new Set();
+      this._tickKeyPresses = new Set();
+      this._onRuntimeKeyDown = (e) => {
+        if (e?.repeat) {
+          return;
+        }
+        if (e?.code) {
+          this._pendingKeyPresses.add(String(e.code));
+        }
+        const which = e?.which ?? e?.keyCode;
+        if (which) {
+          this._pendingKeyPresses.add(String(which));
+        }
+      };
+
       this._onRuntimePointer = (e) => this._handlePointerEvent(e);
       this._pointerEventNames = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
       this._listenToRuntimePointers(true);
@@ -192,6 +209,7 @@ export default function (parentClass) {
       for (const name of this._pointerEventNames) {
         runtime[method](name, this._onRuntimePointer);
       }
+      runtime[method]("keydown", this._onRuntimeKeyDown);
     }
 
     _createRouterApi() {
@@ -243,6 +261,7 @@ export default function (parentClass) {
       if (!this._enabled) {
         this._pendingMouseActivity = false;
         this._pendingTouchActivity = false;
+        this._pendingKeyPresses.clear();
         this._gamepadHeldDirection = "";
         this._keyboardHeldDirection = "";
         this._manualHeldDirection = "";
@@ -251,6 +270,8 @@ export default function (parentClass) {
       }
 
       this._applyPointerActivity();
+      this._tickKeyPresses = this._pendingKeyPresses;
+      this._pendingKeyPresses = new Set();
 
       if (this._gamepadAutoPoll) {
         this._pollGamepad();
@@ -467,14 +488,24 @@ export default function (parentClass) {
     }
 
     _getBehaviorWith(uid, methodName) {
-      const instance = this.runtime.getInstanceByUid(uid);
-      if (!instance?.behaviors) {
+      return this._findBehaviorWith(this.runtime.getInstanceByUid(uid), methodName);
+    }
+
+    // Duck-typed lookup of a behavior exposing methodName. The runtime defines each
+    // behavior on instance.behaviors as a non-enumerable property, so Object.values()
+    // sees none of them: read the own property names instead.
+    _findBehaviorWith(instance, methodName) {
+      const behaviors = instance?.behaviors;
+      if (!behaviors) {
         return null;
       }
-      return (
-        Object.values(instance.behaviors).find((b) => typeof b?.[methodName] === "function") ??
-        null
-      );
+      for (const name of Object.getOwnPropertyNames(behaviors)) {
+        const behavior = behaviors[name];
+        if (typeof behavior?.[methodName] === "function") {
+          return behavior;
+        }
+      }
+      return null;
     }
 
     _isFocusableInteractive(uid) {
@@ -505,11 +536,7 @@ export default function (parentClass) {
       // Respect a focusable behavior's own disabled state, duck-typed via
       // _isInteractive() so an individually disabled element is skipped even on
       // an interactive layer. Renaming the behavior never breaks this.
-      const behavior = instance.behaviors
-        ? Object.values(instance.behaviors).find(
-            (b) => typeof b?._isInteractive === "function"
-          )
-        : null;
+      const behavior = this._findBehaviorWith(instance, "_isInteractive");
       if (behavior && !behavior._isInteractive()) {
         return false;
       }
@@ -518,16 +545,7 @@ export default function (parentClass) {
     }
 
     _setBehaviorFocused(uid, isFocused) {
-      const instance = this.runtime.getInstanceByUid(uid);
-      if (!instance?.behaviors) {
-        return;
-      }
-
-      const behavior = Object.values(instance.behaviors).find(
-        (b) => typeof b?._setFocused === "function"
-      );
-
-      behavior?._setFocused(!!isFocused);
+      this._getBehaviorWith(uid, "_setFocused")?._setFocused(!!isFocused);
     }
 
     _setFocusInternal(uid) {
@@ -796,15 +814,7 @@ export default function (parentClass) {
         return;
       }
 
-      const instance = this.runtime.getInstanceByUid(this._focusedUID);
-      if (!instance?.behaviors) {
-        return;
-      }
-
-      const activatable = Object.values(instance.behaviors).find(
-        (b) => typeof b?._activate === "function"
-      );
-      activatable?._activate();
+      this._getBehaviorWith(this._focusedUID, "_activate")?._activate();
     }
 
     _resolveObjectType(objectName) {
@@ -1422,7 +1432,8 @@ export default function (parentClass) {
       return !groupName || groupName === this._activeGroupName;
     }
 
-    // Edge-tracks one key by KeyboardEvent.code under its own marker.
+    // A press is a keydown event since the last tick, or the key going down between two
+    // ticks (for runtimes or callers that do not deliver keydown events).
     _readKey(keyboard, code, marker = code) {
       const down = !!keyboard.isKeyDown(code);
       const wasDown = this._previousKeys.has(marker);
@@ -1431,7 +1442,7 @@ export default function (parentClass) {
       } else {
         this._previousKeys.delete(marker);
       }
-      return { down, pressed: down && !wasDown };
+      return { down, pressed: this._tickKeyPresses.has(String(code)) || (down && !wasDown) };
     }
 
     _pollKeyboard() {

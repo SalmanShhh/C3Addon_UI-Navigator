@@ -28,6 +28,8 @@
 - **Fixed:** A hotkey bound to the gamepad confirm button never fired.
 - **Fixed:** After going back in UIDirector, focus stayed on the closed screen and nothing could be selected.
 - **Fixed:** Popups never received focus.
+- **Fixed:** Focus, activation, interactivity checks and nav neighbours never reached ButtonKit (or any behavior) in a real project, because the runtime defines behaviors as non-enumerable properties.
+- **Fixed:** Key taps shorter than one frame (key down and up between two ticks) were missed; key presses now also come from runtime keydown events.
 
 <sub>[View full changelog](#changelog)</sub>
 
@@ -159,6 +161,8 @@ npm run dev
 - **Fixed:** A hotkey bound to the gamepad confirm button never fired.
 - **Fixed:** After going back in UIDirector, focus stayed on the closed screen and nothing could be selected.
 - **Fixed:** Popups never received focus.
+- **Fixed:** Focus, activation, interactivity checks and nav neighbours never reached ButtonKit (or any behavior) in a real project, because the runtime defines behaviors as non-enumerable properties.
+- **Fixed:** Key taps shorter than one frame (key down and up between two ticks) were missed; key presses now also come from runtime keydown events.
 
 **1.1.0.1**
 

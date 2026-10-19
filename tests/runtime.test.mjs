@@ -41,7 +41,9 @@ function mkButtonBehavior() {
 
 let nextUid = 1;
 function mkButton(layer, x, y) {
-  return { uid: nextUid++, x, y, layer, behaviors: { Button: mkButtonBehavior() } };
+  // Like the real runtime, each behavior is a non-enumerable property of instance.behaviors.
+  const behaviors = Object.defineProperty({}, "Button", { value: mkButtonBehavior(), enumerable: false });
+  return { uid: nextUid++, x, y, layer, behaviors };
 }
 
 // Property values in config.caw.js order.
@@ -98,6 +100,8 @@ function world({ instances = [], propOverrides = {}, withGamepad = false, layout
     press(code) { keys.add(code); env.tick(); },
     release(code) { keys.delete(code); env.tick(); },
     tap(code) { env.press(code); env.release(code); },
+    // A tap shorter than a frame: only the keydown event, never seen by isKeyDown.
+    quickTap(code) { for (const cb of listeners.keydown ?? []) cb({ type: "keydown", code, repeat: false }); env.tick(); },
     pointer(type, pointerType, extra = {}) {
       for (const cb of listeners[type] ?? []) cb({ type, pointerType, pointerId: 1, movementX: 3, movementY: 0, ...extra });
     },
@@ -189,6 +193,19 @@ test("buttons on a sublayer join the screen layer's group when registered from t
   assert(env.inst._focusedUID === btn.uid, "sublayer button should be focused");
   assert(env.inst._isInActiveGroup(btn.uid), "in active group");
   assert(!env.inst._isInActiveGroup(other.uid), "explicitly grouped element stays in its own group");
+});
+
+test("a tap shorter than one frame still counts (keydown events)", () => {
+  const { env, buttons } = menu();
+  env.quickTap("ArrowDown");
+  assert(env.inst._focusedUID === buttons[1].uid, "quick arrow tap moved focus");
+  env.quickTap("Enter");
+  assert(buttons[1].behaviors.Button.activations === 1, "quick Enter activated");
+  env.quickTap("Escape");
+  assert(env.count("OnBackRequested") === 1, "quick Escape requested back");
+  for (const cb of env.listeners.keydown ?? []) cb({ type: "keydown", code: "ArrowDown", repeat: true });
+  env.tick();
+  assert(env.inst._focusedUID === buttons[1].uid, "auto-repeat keydown events are ignored");
 });
 
 // ── Confirm and highlight ──────────────────────────────────────────────────────────
