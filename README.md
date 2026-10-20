@@ -8,28 +8,29 @@
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases) </sub> <br>
 
 #### What's New in 1.2.0.0
-- **Added:** Keyboard navigation: arrow keys and Tab/Shift+Tab move focus; Enter/Space activate after the player has navigated with keys (new Keyboard Navigation property, on by default).
-- **Added:** Is focus highlight visible condition: true while navigating with a gamepad or keys, off once the mouse or touch is used.
-- **Added:** Shared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.
-- **Added:** Buttons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).
-- **Added:** Set nav neighbour (ButtonKit) now overrides spatial/ordered navigation.
-- **Added:** Follows UIDirector 1.4+ through the shared hub: screens and open popups become focus groups automatically, including Replace, Go to first screen, Close all popups, load and layout changes. Groups pushed with Push group stay on top.
+- **Added:** Keyboard navigation: arrow keys and Tab/Shift+Tab move focus, and Enter/Space activate once the player has navigated with keys. New Keyboard Navigation property (on by default) turns it off.
+- **Added:** Is focus highlight visible condition: true while the player navigates with a gamepad or keys, false once they use the mouse or touch.
+- **Added:** Works with UIDirector 1.4+ automatically: its screens and open popups become focus groups, including Replace, Go to first screen, Close all popups, savegames and layout changes. Groups pushed with Push group stay on top.
 - **Added:** Going back restores the element that was focused on the screen below; reopening a screen starts from its first element.
-- **Added:** Works with Virtual Cursor automatically: while a cursor is switched on, the left stick, arrow keys, Enter/Space and the confirm button drive the cursor, and UIForge keeps D-pad and Tab focus navigation (snapping the cursor onto the focused element), Back and hotkeys.
-- **Changed:** Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.
-- **Changed:** Elements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
-- **Changed:** Held-direction repeat now fires On navigated for every repeated move.
+- **Added:** Works with Virtual Cursor 1.3+ automatically: while a cursor is switched on, the left stick, arrow keys, Enter/Space and the confirm button drive the cursor, while UIForge keeps D-pad and Tab navigation (snapping the cursor onto the focused element), Back and hotkeys.
+- **Added:** Buttons on a sublayer of a screen layer join that screen's focus group (ButtonKit with a blank focus group).
+- **Added:** ButtonKit's Set nav neighbour now overrides spatial and ordered navigation.
+- **Added:** Shared UI hub that UIDirector, ButtonKit and Virtual Cursor use to find each other with no event wiring.
+- **Changed:** Mouse and touch input-mode switching now uses runtime pointer events. The Touch Object property is no longer used.
+- **Changed:** Elements with the same focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
+- **Changed:** Holding a direction now fires On navigated for every repeated move.
 - **Changed:** With UIDirector 1.4+, Back closes the top popup first, then goes back one screen, and never closes the root screen (On back requested still fires). Older UIDirector versions keep the previous behaviour.
-- **Changed:** With UIDirector 1.4+, setting a layer state to focused no longer pushes a focus group; use Push group for that.
-- **Fixed:** UIForge threw an error as soon as a focus group had elements (wrong runtime method name).
+- **Changed:** With UIDirector 1.4+, setting a layer's state to focused no longer pushes a focus group; use Push group for that.
+- **Changed:** Direction can also be "next" or "previous" after Tab / Shift+Tab.
+- **Fixed:** Focus, activation, interactivity checks and nav neighbours never reached ButtonKit (or any behavior) in a real project.
+- **Fixed:** UIForge threw an error as soon as a focus group had elements.
 - **Fixed:** On navigated never fired.
 - **Fixed:** Moving the mouse or touching the screen never switched the input mode.
 - **Fixed:** Holding the D-pad or an arrow key never repeated.
+- **Fixed:** Key taps shorter than one frame were missed.
 - **Fixed:** A hotkey bound to the gamepad confirm button never fired.
 - **Fixed:** After going back in UIDirector, focus stayed on the closed screen and nothing could be selected.
 - **Fixed:** Popups never received focus.
-- **Fixed:** Focus, activation, interactivity checks and nav neighbours never reached ButtonKit (or any behavior) in a real project, because the runtime defines behaviors as non-enumerable properties.
-- **Fixed:** Key taps shorter than one frame (key down and up between two ticks) were missed; key presses now also come from runtime keydown events.
 
 <sub>[View full changelog](#changelog)</sub>
 
@@ -141,28 +142,29 @@ npm run dev
 ## Changelog
 
 **1.2.0.0**
-- **Added:** Keyboard navigation: arrow keys and Tab/Shift+Tab move focus; Enter/Space activate after the player has navigated with keys (new Keyboard Navigation property, on by default).
-- **Added:** Is focus highlight visible condition: true while navigating with a gamepad or keys, off once the mouse or touch is used.
-- **Added:** Shared UI hub so ButtonKit, UIDirector and Virtual Cursor can find UIForge with no event wiring.
-- **Added:** Buttons on a sublayer of a screen layer join that screen focus group automatically (ButtonKit with a blank focus group).
-- **Added:** Set nav neighbour (ButtonKit) now overrides spatial/ordered navigation.
-- **Added:** Follows UIDirector 1.4+ through the shared hub: screens and open popups become focus groups automatically, including Replace, Go to first screen, Close all popups, load and layout changes. Groups pushed with Push group stay on top.
+- **Added:** Keyboard navigation: arrow keys and Tab/Shift+Tab move focus, and Enter/Space activate once the player has navigated with keys. New Keyboard Navigation property (on by default) turns it off.
+- **Added:** Is focus highlight visible condition: true while the player navigates with a gamepad or keys, false once they use the mouse or touch.
+- **Added:** Works with UIDirector 1.4+ automatically: its screens and open popups become focus groups, including Replace, Go to first screen, Close all popups, savegames and layout changes. Groups pushed with Push group stay on top.
 - **Added:** Going back restores the element that was focused on the screen below; reopening a screen starts from its first element.
-- **Added:** Works with Virtual Cursor automatically: while a cursor is switched on, the left stick, arrow keys, Enter/Space and the confirm button drive the cursor, and UIForge keeps D-pad and Tab focus navigation (snapping the cursor onto the focused element), Back and hotkeys.
-- **Changed:** Input mode switching for mouse and touch now uses runtime pointer events; the Touch Object property is no longer used.
-- **Changed:** Elements with equal focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
-- **Changed:** Held-direction repeat now fires On navigated for every repeated move.
+- **Added:** Works with Virtual Cursor 1.3+ automatically: while a cursor is switched on, the left stick, arrow keys, Enter/Space and the confirm button drive the cursor, while UIForge keeps D-pad and Tab navigation (snapping the cursor onto the focused element), Back and hotkeys.
+- **Added:** Buttons on a sublayer of a screen layer join that screen's focus group (ButtonKit with a blank focus group).
+- **Added:** ButtonKit's Set nav neighbour now overrides spatial and ordered navigation.
+- **Added:** Shared UI hub that UIDirector, ButtonKit and Virtual Cursor use to find each other with no event wiring.
+- **Changed:** Mouse and touch input-mode switching now uses runtime pointer events. The Touch Object property is no longer used.
+- **Changed:** Elements with the same focus order are ordered top-to-bottom, then left-to-right, instead of by UID.
+- **Changed:** Holding a direction now fires On navigated for every repeated move.
 - **Changed:** With UIDirector 1.4+, Back closes the top popup first, then goes back one screen, and never closes the root screen (On back requested still fires). Older UIDirector versions keep the previous behaviour.
-- **Changed:** With UIDirector 1.4+, setting a layer state to focused no longer pushes a focus group; use Push group for that.
-- **Fixed:** UIForge threw an error as soon as a focus group had elements (wrong runtime method name).
+- **Changed:** With UIDirector 1.4+, setting a layer's state to focused no longer pushes a focus group; use Push group for that.
+- **Changed:** Direction can also be "next" or "previous" after Tab / Shift+Tab.
+- **Fixed:** Focus, activation, interactivity checks and nav neighbours never reached ButtonKit (or any behavior) in a real project.
+- **Fixed:** UIForge threw an error as soon as a focus group had elements.
 - **Fixed:** On navigated never fired.
 - **Fixed:** Moving the mouse or touching the screen never switched the input mode.
 - **Fixed:** Holding the D-pad or an arrow key never repeated.
+- **Fixed:** Key taps shorter than one frame were missed.
 - **Fixed:** A hotkey bound to the gamepad confirm button never fired.
 - **Fixed:** After going back in UIDirector, focus stayed on the closed screen and nothing could be selected.
 - **Fixed:** Popups never received focus.
-- **Fixed:** Focus, activation, interactivity checks and nav neighbours never reached ButtonKit (or any behavior) in a real project, because the runtime defines behaviors as non-enumerable properties.
-- **Fixed:** Key taps shorter than one frame (key down and up between two ticks) were missed; key presses now also come from runtime keydown events.
 
 **1.1.0.1**
 
