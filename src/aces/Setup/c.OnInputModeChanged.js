@@ -1,7 +1,7 @@
 export const config = {
-  listName: "On input mode changed",
-  displayText: "On input mode changed",
-  description: "Triggered when the player switches between mouse/keyboard, gamepad, and touch.",
+  listName: "On input changed",
+  displayText: "On input changed",
+  description: "Triggered when the player switches between mouse/keyboard, gamepad and touch. Good for changing button hints.",
   isTrigger: true,
   params: [],
 };

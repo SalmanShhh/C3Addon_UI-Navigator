@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by Simulate control.
 export const config = {
-  listName: "Notify input",
+  isDeprecated: true,
+  listName: "Notify input (deprecated)",
   displayText: "Notify {0} input {1} value {2}",
   description:
     "Manually feed input when the matching auto-poll is off. Gamepad button: name = button, value > 0.5 = pressed. Analog: name = x or y, value = axis. Touch: name = start/end (or value > 0 = active).",

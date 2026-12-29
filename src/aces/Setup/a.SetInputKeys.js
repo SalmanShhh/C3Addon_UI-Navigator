@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by Set gamepad buttons / Set back key.
 export const config = {
-  listName: "Set input keys",
+  isDeprecated: true,
+  listName: "Set input keys (deprecated)",
   displayText: "Set confirm {0}, back button {1}, back key {2}",
   description:
     "Set the gamepad confirm button, gamepad back button, and keyboard back key.",

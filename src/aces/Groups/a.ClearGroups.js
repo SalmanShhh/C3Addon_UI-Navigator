@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by Close menu (all menus).
 export const config = {
-  listName: "Clear groups",
+  isDeprecated: true,
+  listName: "Clear groups (deprecated)",
   displayText: "Clear the focus group stack",
   description: "Remove every focus group from the stack and clear focus.",
   params: [],

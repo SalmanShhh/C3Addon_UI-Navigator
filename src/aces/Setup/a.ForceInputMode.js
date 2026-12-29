@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work.
 export const config = {
-  listName: "Force input mode",
+  isDeprecated: true,
+  listName: "Force input mode (deprecated)",
   displayText: "Force input mode to {0}",
   description: "Force the active input mode regardless of detected device activity.",
   params: [

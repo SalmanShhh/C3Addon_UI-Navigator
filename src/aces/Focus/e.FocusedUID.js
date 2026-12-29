@@ -1,6 +1,6 @@
 export const config = {
   returnType: "number",
-  description: "Focused element's UID, or -1 when nothing is focused.",
+  description: "UID of the focused object, or -1 if nothing is focused. Use it with an object's Pick by unique ID condition.",
   params: [],
 };
 

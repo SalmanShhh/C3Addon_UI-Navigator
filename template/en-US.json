@@ -5,81 +5,85 @@
     "plugins": {
       "salmanshh_uiforge": {
         "name": "UIForge",
-        "description": "Unified UI input router for UIDirector screens with automatic focus groups, gamepad/keyboard/mouse/touch mode switching, spatial or ordered navigation, hotkeys, and back-navigation handling.",
+        "description": "Lets players use your menus with a gamepad, keyboard, mouse or touch. Works by itself with UIDirector, ButtonKit and Virtual Cursor.",
         "help-url": "https://www.construct.net",
         "aceCategories": {
           "Focus": "Focus",
-          "Groups": "Groups",
+          "Groups": "Menus",
           "Hotkeys": "Hotkeys",
-          "Setup": "Setup"
+          "Setup": "Input"
         },
         "properties": {
+          "groupFocus": {
+            "name": "Focus",
+            "desc": ""
+          },
           "navigation": {
-            "name": "Navigation",
-            "desc": "Spatial chooses the nearest element in the pressed direction. Ordered follows focus order.",
+            "name": "Move focus to",
+            "desc": "Where focus goes when the player presses a direction. Nearest object: the closest one that way. In order: the next or previous one, from top to bottom.",
             "items": {
-              "spatial": "Spatial",
-              "ordered": "Ordered"
+              "spatial": "Nearest object",
+              "ordered": "In order"
             }
           },
           "wrapAround": {
-            "name": "Wrap Around",
-            "desc": "Focus wraps from the last element back to the first."
+            "name": "Wrap around",
+            "desc": "Moving past the last object goes back to the first."
           },
           "focusFirstAuto": {
-            "name": "Focus First Automatically",
-            "desc": "Focus the first element when a screen (focus group) opens."
+            "name": "Focus first object",
+            "desc": "Focus the first object when a menu opens."
+          },
+          "groupInput": {
+            "name": "Input",
+            "desc": ""
+          },
+          "keyboardNavigation": {
+            "name": "Keyboard",
+            "desc": "Arrow keys and Tab move focus, Enter and Space choose. Turn off if your game uses these keys while a menu is open. Needs the Keyboard object. Escape always goes back."
+          },
+          "pollGamepad": {
+            "name": "Gamepad",
+            "desc": "The D-pad and left stick move focus, A chooses and B goes back. Needs the Gamepad object."
+          },
+          "pollTouch": {
+            "name": "Touch",
+            "desc": "Notice when the player uses touch, for Is using input and On input changed."
+          },
+          "groupMenus": {
+            "name": "Menus",
+            "desc": ""
           },
           "followUIDirector": {
             "name": "Follow UIDirector",
-            "desc": "Push/pop focus groups to match UIDirector's active screen."
+            "desc": "Open and close menus by itself when UIDirector opens and closes screens and popups. Does nothing if the project has no UIDirector."
           },
           "groupByLayer": {
-            "name": "Group By Layer",
-            "desc": "Behaviors registered with a blank focus group use their C3 layer name."
+            "name": "Layers are menus",
+            "desc": "Objects belong to the menu named after their layer, unless you give them another menu name."
           },
-          "pollGamepad": {
-            "name": "Poll Gamepad",
-            "desc": "Read the Gamepad object each tick for navigation, confirm, and back."
-          },
-          "pollTouch": {
-            "name": "Poll Touch",
-            "desc": "Switch to touch input mode when the screen is touched (uses pointer events)."
-          },
-          "uidirectorObject": {
-            "name": "UIDirector Object",
-            "desc": "Optional fallback object name for UIDirector. UIForge auto-detects UIDirector by its addon id, so renaming the object no longer breaks the link — leave this at the default unless auto-detection ever fails."
-          },
-          "gamepadObject": {
-            "name": "Gamepad Object",
-            "desc": "Runtime object name for the C3 Gamepad object. Change only if you renamed it."
-          },
-          "touchObject": {
-            "name": "Touch Object",
-            "desc": "No longer used: touch is detected from pointer events, so renaming the Touch object is safe. Kept for compatibility."
+          "groupGeneral": {
+            "name": "General",
+            "desc": ""
           },
           "debugMode": {
-            "name": "Debug Mode",
-            "desc": "Expose UIForge state ($inputMode, $focusedUID, ...) in the C3 debugger and log routing events."
+            "name": "Debug mode",
+            "desc": "Write what UIForge does to the browser console."
           },
           "enabled": {
             "name": "Enabled",
-            "desc": "When off, UIForge stops routing input. Toggle live with Set enabled."
-          },
-          "keyboardNavigation": {
-            "name": "Keyboard Navigation",
-            "desc": "Arrow keys and Tab/Shift+Tab move focus; Enter/Space activate while the focus highlight is showing. Turn off if your game uses these keys while a screen is active."
+            "desc": "Read input from the start. Change it later with Set enabled."
           }
         },
         "actions": {
           "ClearFocus": {
             "list-name": "Clear focus",
             "display-text": "Clear focus",
-            "description": "Clear the currently focused element.",
+            "description": "Leave nothing focused. The next arrow key, D-pad or stick press focuses the first object again.",
             "params": {}
           },
           "MoveFocus": {
-            "list-name": "Move focus",
+            "list-name": "Move focus (deprecated)",
             "display-text": "Move focus {0}",
             "description": "Move focus one step in the given direction using the current navigation mode.",
             "params": {
@@ -95,19 +99,8 @@
               }
             }
           },
-          "SetEnabled": {
-            "list-name": "Set enabled",
-            "display-text": "Set enabled: {0}",
-            "description": "Turn UIForge input routing on or off at runtime.",
-            "params": {
-              "enabled": {
-                "name": "Enabled",
-                "desc": "Whether UIForge routes input."
-              }
-            }
-          },
           "SetFocus": {
-            "list-name": "Set focus",
+            "list-name": "Set focus (deprecated)",
             "display-text": "Set focus to {0}",
             "description": "Set the focused element by UID.",
             "params": {
@@ -117,31 +110,72 @@
               }
             }
           },
+          "SetFocusToObject": {
+            "list-name": "Set focus",
+            "display-text": "Set focus to {0}",
+            "description": "Focus an object, as if the player had moved to it. Uses the first picked instance that can be focused.",
+            "params": {
+              "object": {
+                "name": "Object",
+                "desc": "The object to focus. Pick one instance first if there are several."
+              }
+            }
+          },
+          "AddToMenu": {
+            "list-name": "Add object to menu",
+            "display-text": "Add {0} to menu {1}",
+            "description": "Let the player move focus to any object, such as a plain Sprite. ButtonKit buttons add themselves, so they only need this to change menu.",
+            "params": {
+              "object": {
+                "name": "Object",
+                "desc": "The object to add. Every picked instance is added."
+              },
+              "menu": {
+                "name": "Menu",
+                "desc": "Name of the menu. Leave empty to use the name of the layer the object is on."
+              }
+            }
+          },
           "ClearGroups": {
-            "list-name": "Clear groups",
+            "list-name": "Clear groups (deprecated)",
             "display-text": "Clear the focus group stack",
             "description": "Remove every focus group from the stack and clear focus.",
             "params": {}
           },
+          "CloseMenu": {
+            "list-name": "Close menu",
+            "display-text": "Close {0}",
+            "description": "Close the current menu and give focus back to the menu below it, or close every open menu.",
+            "params": {
+              "which": {
+                "name": "Close",
+                "desc": "Close only the current menu, or all of them.",
+                "items": {
+                  "current": "current menu",
+                  "all": "all menus"
+                }
+              }
+            }
+          },
           "PopGroup": {
-            "list-name": "Pop group",
+            "list-name": "Pop group (deprecated)",
             "display-text": "Pop focus group",
             "description": "Pop the active focus group and restore the one below it.",
             "params": {}
           },
           "PushGroup": {
-            "list-name": "Push group",
-            "display-text": "Push focus group {0}",
-            "description": "Push a focus group onto the stack and make it the active group.",
+            "list-name": "Open menu",
+            "display-text": "Open menu {0}",
+            "description": "Give focus to a menu: only its objects can be focused until it is closed or another menu opens on top. With UIDirector this happens by itself when a screen or popup opens. This does not show or hide layers.",
             "params": {
               "groupName": {
-                "name": "Group",
-                "desc": "Focus group name (usually a layer/screen name)."
+                "name": "Menu",
+                "desc": "Name of the menu, usually the name of the layer its buttons are on."
               }
             }
           },
           "Register": {
-            "list-name": "Register element",
+            "list-name": "Register element (deprecated)",
             "display-text": "Register {0} in group {1}, order {2}",
             "description": "Register an object UID as focusable. Only needed for objects without a UIForge-aware behavior. Blank group uses the object's layer name.",
             "params": {
@@ -159,8 +193,19 @@
               }
             }
           },
+          "RemoveFromMenu": {
+            "list-name": "Remove object from menus",
+            "display-text": "Remove {0} from all menus",
+            "description": "Stop the player from moving focus to an object. Every picked instance is removed.",
+            "params": {
+              "object": {
+                "name": "Object",
+                "desc": "The object to remove."
+              }
+            }
+          },
           "Unregister": {
-            "list-name": "Unregister element",
+            "list-name": "Unregister element (deprecated)",
             "display-text": "Unregister {0}",
             "description": "Remove an object UID from every focus group.",
             "params": {
@@ -171,7 +216,7 @@
             }
           },
           "AddHotkey": {
-            "list-name": "Add hotkey",
+            "list-name": "Add hotkey (deprecated)",
             "display-text": "Add hotkey {0}: key {1}, button {2}, in group {3}",
             "description": "Register a hotkey bound to a keyboard key and/or gamepad button. Blank group = global.",
             "params": {
@@ -196,22 +241,74 @@
           "RemoveHotkey": {
             "list-name": "Remove hotkey",
             "display-text": "Remove hotkey {0}",
-            "description": "Remove a previously added hotkey by its ID.",
+            "description": "Remove a hotkey, with its key and gamepad button.",
             "params": {
               "hotkeyId": {
-                "name": "Hotkey ID",
-                "desc": "Hotkey identifier to remove."
+                "name": "Hotkey",
+                "desc": "Name of the hotkey to remove."
+              }
+            }
+          },
+          "SetHotkeyButton": {
+            "list-name": "Set hotkey gamepad button",
+            "display-text": "Set hotkey {0} to gamepad button {1} (menu: {2})",
+            "description": "Make a gamepad button press a hotkey.",
+            "params": {
+              "hotkey": {
+                "name": "Hotkey",
+                "desc": "A name for this hotkey, used by On hotkey pressed. Use the same name to give one hotkey both a key and a gamepad button."
+              },
+              "button": {
+                "name": "Button",
+                "desc": "The gamepad button.",
+                "items": {
+                  "a": "A",
+                  "b": "B",
+                  "x": "X",
+                  "y": "Y",
+                  "lb": "Left shoulder button",
+                  "rb": "Right shoulder button",
+                  "lt": "Left shoulder trigger",
+                  "rt": "Right shoulder trigger",
+                  "back": "Back",
+                  "start": "Start",
+                  "l3": "Left analog button",
+                  "r3": "Right analog button"
+                }
+              },
+              "menu": {
+                "name": "Only in menu",
+                "desc": "Only works while this menu has focus. Leave empty to always work."
+              }
+            }
+          },
+          "SetHotkeyKey": {
+            "list-name": "Set hotkey key",
+            "display-text": "Set hotkey {0} to key {1} (menu: {2})",
+            "description": "Make a keyboard key press a hotkey.",
+            "params": {
+              "hotkey": {
+                "name": "Hotkey",
+                "desc": "A name for this hotkey, used by On hotkey pressed. Use the same name to give one hotkey both a key and a gamepad button."
+              },
+              "key": {
+                "name": "Key",
+                "desc": "The keyboard key."
+              },
+              "menu": {
+                "name": "Only in menu",
+                "desc": "Only works while this menu has focus. Leave empty to always work."
               }
             }
           },
           "CancelBack": {
             "list-name": "Cancel back",
-            "display-text": "Cancel back navigation",
-            "description": "Call inside On back requested to stop UIForge from delegating back to UIDirector.",
+            "display-text": "Cancel back",
+            "description": "Use in On back pressed to stop UIDirector from going back, so your events can do something else.",
             "params": {}
           },
           "ForceInputMode": {
-            "list-name": "Force input mode",
+            "list-name": "Force input mode (deprecated)",
             "display-text": "Force input mode to {0}",
             "description": "Force the active input mode regardless of detected device activity.",
             "params": {
@@ -227,7 +324,7 @@
             }
           },
           "NotifyInput": {
-            "list-name": "Notify input",
+            "list-name": "Notify input (deprecated)",
             "display-text": "Notify {0} input {1} value {2}",
             "description": "Manually feed input when the matching auto-poll is off. Gamepad button: name = button, value > 0.5 = pressed. Analog: name = x or y, value = axis. Touch: name = start/end (or value > 0 = active).",
             "params": {
@@ -250,8 +347,73 @@
               }
             }
           },
+          "SetBackKey": {
+            "list-name": "Set back key",
+            "display-text": "Set back key to {0}",
+            "description": "Choose which keyboard key goes back. The default is Escape.",
+            "params": {
+              "key": {
+                "name": "Key",
+                "desc": "The keyboard key that goes back."
+              }
+            }
+          },
+          "SetEnabled": {
+            "list-name": "Set enabled",
+            "display-text": "Set enabled: {0}",
+            "description": "Turn all of UIForge's input on or off, for example during a cutscene.",
+            "params": {
+              "enabled": {
+                "name": "Enabled",
+                "desc": "Tick to read input."
+              }
+            }
+          },
+          "SetGamepadButtons": {
+            "list-name": "Set gamepad buttons",
+            "display-text": "Set gamepad confirm button to {0}, back button to {1}",
+            "description": "Choose which gamepad buttons confirm and go back. The defaults are A and B.",
+            "params": {
+              "confirm": {
+                "name": "Confirm",
+                "desc": "Chooses the focused object.",
+                "items": {
+                  "a": "A",
+                  "b": "B",
+                  "x": "X",
+                  "y": "Y",
+                  "lb": "Left shoulder button",
+                  "rb": "Right shoulder button",
+                  "lt": "Left shoulder trigger",
+                  "rt": "Right shoulder trigger",
+                  "back": "Back",
+                  "start": "Start",
+                  "l3": "Left analog button",
+                  "r3": "Right analog button"
+                }
+              },
+              "back": {
+                "name": "Back",
+                "desc": "Goes back.",
+                "items": {
+                  "a": "A",
+                  "b": "B",
+                  "x": "X",
+                  "y": "Y",
+                  "lb": "Left shoulder button",
+                  "rb": "Right shoulder button",
+                  "lt": "Left shoulder trigger",
+                  "rt": "Right shoulder trigger",
+                  "back": "Back",
+                  "start": "Start",
+                  "l3": "Left analog button",
+                  "r3": "Right analog button"
+                }
+              }
+            }
+          },
           "SetInputKeys": {
-            "list-name": "Set input keys",
+            "list-name": "Set input keys (deprecated)",
             "display-text": "Set confirm {0}, back button {1}, back key {2}",
             "description": "Set the gamepad confirm button, gamepad back button, and keyboard back key.",
             "params": {
@@ -270,38 +432,53 @@
             }
           },
           "SetNavFeel": {
-            "list-name": "Set nav feel",
-            "display-text": "Set repeat delay {0} ms, rate {1} ms, deadzone {2}, spatial bias {3}",
-            "description": "Tune navigation timing and spatial bias: hold-repeat delay/rate, analog deadzone, and the perpendicular penalty used by spatial navigation.",
+            "list-name": "Set focus movement (advanced)",
+            "display-text": "Set focus movement: repeat after {0} ms, then every {1} ms, dead zone {2}, straight-line preference {3}",
+            "description": "Fine-tune how focus moves while a direction is held. The defaults suit most games.",
             "params": {
               "delayMs": {
-                "name": "Repeat delay (ms)",
-                "desc": "Hold delay before auto-repeat begins."
+                "name": "Repeat after (ms)",
+                "desc": "How long to hold a direction before focus keeps moving."
               },
               "rateMs": {
-                "name": "Repeat rate (ms)",
-                "desc": "Time between repeated moves while held."
+                "name": "Repeat every (ms)",
+                "desc": "Time between moves while the direction is held."
               },
               "deadzone": {
-                "name": "Deadzone",
-                "desc": "Analog stick magnitude below this is ignored."
+                "name": "Stick dead zone",
+                "desc": "How far the stick must move to count, from 0 to 1."
               },
               "spatialBias": {
-                "name": "Spatial bias",
-                "desc": "Penalty multiplier for perpendicular offset during spatial navigation."
+                "name": "Straight-line preference",
+                "desc": "Higher prefers objects straight ahead; lower also reaches diagonal ones."
+              }
+            }
+          },
+          "SimulateControl": {
+            "list-name": "Simulate control",
+            "display-text": "Simulate pressing {0}",
+            "description": "Act as if the player pressed a menu control once. Use it for on-screen buttons, or to add your own keys such as W, A, S and D.",
+            "params": {
+              "control": {
+                "name": "Control",
+                "desc": "The control to press.",
+                "items": {
+                  "up": "Up",
+                  "down": "Down",
+                  "left": "Left",
+                  "right": "Right",
+                  "next": "Next (Tab)",
+                  "previous": "Previous (Shift+Tab)",
+                  "confirm": "Confirm",
+                  "back": "Back"
+                }
               }
             }
           }
         },
         "conditions": {
-          "IsEnabled": {
-            "list-name": "Is enabled",
-            "display-text": "Is enabled",
-            "description": "True while UIForge is routing input.",
-            "params": {}
-          },
           "IsFocused": {
-            "list-name": "Is focused",
+            "list-name": "Is focused (deprecated)",
             "display-text": "{0} is focused",
             "description": "True when the given element holds focus.",
             "params": {
@@ -312,65 +489,93 @@
             }
           },
           "IsNavVisible": {
-            "list-name": "Is focus highlight visible",
-            "display-text": "Is focus highlight visible",
-            "description": "True while the player navigates with a gamepad or keys, so the focused element should look highlighted. Turns off when they use the mouse or touch.",
+            "list-name": "Is focus visible",
+            "display-text": "Focus is visible",
+            "description": "True while the player uses a gamepad or keys, so the focused object should look highlighted. False after they use the mouse or touch.",
             "params": {}
+          },
+          "ObjectIsFocused": {
+            "list-name": "Is focused",
+            "display-text": "{0} is focused",
+            "description": "True if the focused object is one of the picked instances of this object.",
+            "params": {
+              "object": {
+                "name": "Object",
+                "desc": "The object to check."
+              }
+            }
           },
           "OnFocusChanged": {
             "list-name": "On focus changed",
             "display-text": "On focus changed",
-            "description": "Triggered when focus moves to another element or is cleared.",
+            "description": "Triggered when a different object is focused, or nothing is. Read FocusedUID to see which.",
             "params": {}
           },
           "OnNavigated": {
-            "list-name": "On navigated",
-            "display-text": "On navigated",
-            "description": "Triggered when a directional navigation move changes focus.",
+            "list-name": "On focus moved",
+            "display-text": "On focus moved",
+            "description": "Triggered when the player moves focus with the arrow keys, Tab, D-pad or stick. Good for a move sound, because it does not trigger when a menu opens.",
             "params": {}
           },
+          "OnObjectChosen": {
+            "list-name": "On chosen",
+            "display-text": "On {0} chosen",
+            "description": "Triggered when the player confirms the focused object with a gamepad or the keyboard (A, Enter or Space). Pick the instance with its Pick by unique ID condition and UIForge.FocusedUID. For ButtonKit buttons, use ButtonKit's On clicked instead: it also covers mouse and touch.",
+            "params": {
+              "object": {
+                "name": "Object",
+                "desc": "The object the player chose."
+              }
+            }
+          },
           "IsGroupActive": {
-            "list-name": "Is group active",
-            "display-text": "Group {0} is active",
-            "description": "True when the named group is on top of the focus stack.",
+            "list-name": "Is current menu",
+            "display-text": "{0} is the current menu",
+            "description": "True if this menu is open and has focus.",
             "params": {
               "groupName": {
-                "name": "Group",
-                "desc": "Focus group name to test."
+                "name": "Menu",
+                "desc": "Name of the menu to check."
               }
             }
           },
           "NoGroups": {
-            "list-name": "No groups",
-            "display-text": "No focus group is active",
-            "description": "True when the focus group stack is empty.",
+            "list-name": "No menu is open",
+            "display-text": "No menu is open",
+            "description": "True if no menu is open. Invert it to check if any menu is open, for example to pause the game.",
             "params": {}
           },
           "OnGroupChanged": {
-            "list-name": "On group changed",
-            "display-text": "On group changed",
-            "description": "Triggered when a focus group is pushed or popped. Read ActiveGroup and PreviousGroup for details.",
+            "list-name": "On menu changed",
+            "display-text": "On menu changed",
+            "description": "Triggered when a menu opens or closes. Read CurrentMenu to see which one has focus now.",
             "params": {}
           },
           "OnHotkeyPressed": {
             "list-name": "On hotkey pressed",
             "display-text": "On hotkey {0} pressed",
-            "description": "Triggered when a registered hotkey fires. Leave the ID blank to match any hotkey.",
+            "description": "Triggered when the player presses the key or gamepad button of a hotkey. Leave the name empty for any hotkey.",
             "params": {
               "hotkeyId": {
-                "name": "Hotkey ID",
-                "desc": "Hotkey ID filter (blank = any)."
+                "name": "Hotkey",
+                "desc": "Name of the hotkey. Empty = any hotkey."
               }
             }
           },
+          "IsEnabled": {
+            "list-name": "Is enabled",
+            "display-text": "Is enabled",
+            "description": "True if UIForge is reading input.",
+            "params": {}
+          },
           "IsInputMode": {
-            "list-name": "Is input mode",
-            "display-text": "Input mode is {0}",
-            "description": "True when the active input mode matches the selected one.",
+            "list-name": "Is using input",
+            "display-text": "Player is using {0}",
+            "description": "True if this is what the player used last.",
             "params": {
               "mode": {
-                "name": "Mode",
-                "desc": "Input mode to test.",
+                "name": "Input",
+                "desc": "The input to check.",
                 "items": {
                   "mouse_keyboard": "Mouse/Keyboard",
                   "gamepad": "Gamepad",
@@ -380,67 +585,72 @@
             }
           },
           "OnBackRequested": {
-            "list-name": "On back requested",
-            "display-text": "On back requested",
-            "description": "Triggered when back is pressed, before UIDirector is told. Call Cancel back to intercept.",
+            "list-name": "On back pressed",
+            "display-text": "On back pressed",
+            "description": "Triggered when the player presses back (Escape or gamepad B). UIDirector then closes the top popup or goes back a screen, unless you use Cancel back.",
             "params": {}
           },
           "OnInputModeChanged": {
-            "list-name": "On input mode changed",
-            "display-text": "On input mode changed",
-            "description": "Triggered when the player switches between mouse/keyboard, gamepad, and touch.",
+            "list-name": "On input changed",
+            "display-text": "On input changed",
+            "description": "Triggered when the player switches between mouse/keyboard, gamepad and touch. Good for changing button hints.",
             "params": {}
           }
         },
         "expressions": {
           "Direction": {
             "translated-name": "Direction",
-            "description": "Last navigation direction (\"up\", \"down\", \"left\", \"right\", or \"next\"/\"previous\" for Tab). Valid inside On navigated.",
+            "description": "The way focus last moved: \"up\", \"down\", \"left\", \"right\", or \"next\" / \"previous\" for Tab.",
             "params": {}
           },
           "FocusedUID": {
             "translated-name": "FocusedUID",
-            "description": "Focused element's UID, or -1 when nothing is focused.",
+            "description": "UID of the focused object, or -1 if nothing is focused. Use it with an object's Pick by unique ID condition.",
             "params": {}
           },
           "PreviousFocusUID": {
             "translated-name": "PreviousFocusUID",
-            "description": "UID that was focused before the last focus change, or -1.",
+            "description": "Deprecated. UID that was focused before the last focus change, or -1.",
             "params": {}
           },
           "ActiveGroup": {
             "translated-name": "ActiveGroup",
-            "description": "Name of the top focus group, or empty string when none is active.",
+            "description": "Deprecated. Name of the top focus group, or empty string when none is active.",
+            "params": {}
+          },
+          "CurrentMenu": {
+            "translated-name": "CurrentMenu",
+            "description": "Name of the menu that has focus, or an empty string when no menu is open.",
             "params": {}
           },
           "GroupDepth": {
             "translated-name": "GroupDepth",
-            "description": "Number of focus groups currently on the stack.",
+            "description": "Deprecated. Number of focus groups currently on the stack.",
             "params": {}
           },
           "PreviousGroup": {
             "translated-name": "PreviousGroup",
-            "description": "Group that was active before the last change, or empty string. Useful inside On group changed.",
+            "description": "Deprecated. Group that was active before the last change, or empty string. Useful inside On group changed.",
             "params": {}
           },
           "HotkeyID": {
             "translated-name": "HotkeyID",
-            "description": "ID of the hotkey that fired. Valid inside On hotkey pressed.",
+            "description": "Name of the hotkey that was pressed, in On hotkey pressed.",
             "params": {}
           },
           "BackSource": {
             "translated-name": "BackSource",
-            "description": "Source of the last back request (\"gamepad\" or \"keyboard\"). Valid inside On back requested.",
+            "description": "Deprecated. Source of the last back request (\"gamepad\" or \"keyboard\"). Valid inside On back requested.",
             "params": {}
           },
           "InputMode": {
             "translated-name": "InputMode",
-            "description": "Active input mode: \"mouse_keyboard\", \"gamepad\", or \"touch\".",
+            "description": "What the player used last: \"mouse_keyboard\", \"gamepad\" or \"touch\".",
             "params": {}
           },
           "PreviousInputMode": {
             "translated-name": "PreviousInputMode",
-            "description": "Input mode that was active before the last switch.",
+            "description": "Deprecated. Input mode that was active before the last switch.",
             "params": {}
           }
         }

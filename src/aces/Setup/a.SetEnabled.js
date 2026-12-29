@@ -1,12 +1,12 @@
 export const config = {
   listName: "Set enabled",
   displayText: "Set enabled: {0}",
-  description: "Turn UIForge input routing on or off at runtime.",
+  description: "Turn all of UIForge's input on or off, for example during a cutscene.",
   params: [
     {
       id: "enabled",
       name: "Enabled",
-      desc: "Whether UIForge routes input.",
+      desc: "Tick to read input.",
       type: "boolean",
       initialValue: "true",
     },

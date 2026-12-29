@@ -1,8 +1,7 @@
 export const config = {
-  listName: "On group changed",
-  displayText: "On group changed",
-  description:
-    "Triggered when a focus group is pushed or popped. Read ActiveGroup and PreviousGroup for details.",
+  listName: "On menu changed",
+  displayText: "On menu changed",
+  description: "Triggered when a menu opens or closes. Read CurrentMenu to see which one has focus now.",
   isTrigger: true,
   params: [],
 };

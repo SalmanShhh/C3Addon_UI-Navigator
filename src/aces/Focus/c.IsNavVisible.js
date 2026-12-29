@@ -1,8 +1,7 @@
 export const config = {
-  listName: "Is focus highlight visible",
-  displayText: "Is focus highlight visible",
-  description:
-    "True while the player navigates with a gamepad or keys, so the focused element should look highlighted. Turns off when they use the mouse or touch.",
+  listName: "Is focus visible",
+  displayText: "Focus is visible",
+  description: "True while the player uses a gamepad or keys, so the focused object should look highlighted. False after they use the mouse or touch.",
   isInvertible: true,
   params: [],
 };

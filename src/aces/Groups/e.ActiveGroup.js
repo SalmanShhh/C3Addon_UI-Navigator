@@ -1,6 +1,8 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by CurrentMenu.
 export const config = {
+  isDeprecated: true,
   returnType: "string",
-  description: "Name of the top focus group, or empty string when none is active.",
+  description: "Deprecated. Name of the top focus group, or empty string when none is active.",
   params: [],
 };
 

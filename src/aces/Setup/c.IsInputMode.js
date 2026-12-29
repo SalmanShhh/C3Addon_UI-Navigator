@@ -1,14 +1,14 @@
 export const config = {
-  listName: "Is input mode",
-  displayText: "Input mode is {0}",
-  description: "True when the active input mode matches the selected one.",
+  listName: "Is using input",
+  displayText: "Player is using {0}",
+  description: "True if this is what the player used last.",
   isTrigger: false,
   isInvertible: true,
   params: [
     {
       id: "mode",
-      name: "Mode",
-      desc: "Input mode to test.",
+      name: "Input",
+      desc: "The input to check.",
       type: "combo",
       initialValue: "mouse_keyboard",
       items: [

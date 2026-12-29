@@ -1,13 +1,14 @@
 export const config = {
   listName: "Remove hotkey",
   displayText: "Remove hotkey {0}",
-  description: "Remove a previously added hotkey by its ID.",
+  description: "Remove a hotkey, with its key and gamepad button.",
   params: [
     {
       id: "hotkeyId",
-      name: "Hotkey ID",
-      desc: "Hotkey identifier to remove.",
+      name: "Hotkey",
+      desc: "Name of the hotkey to remove.",
       type: "string",
+      autocompleteId: "salmanshh_uiforge_hotkey",
       initialValue: '""',
     },
   ],

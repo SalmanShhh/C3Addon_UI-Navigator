@@ -1,7 +1,7 @@
 export const config = {
-  listName: "No groups",
-  displayText: "No focus group is active",
-  description: "True when the focus group stack is empty.",
+  listName: "No menu is open",
+  displayText: "No menu is open",
+  description: "True if no menu is open. Invert it to check if any menu is open, for example to pause the game.",
   isTrigger: false,
   isInvertible: true,
   params: [],

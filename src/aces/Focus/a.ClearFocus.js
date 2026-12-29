@@ -1,7 +1,7 @@
 export const config = {
   listName: "Clear focus",
   displayText: "Clear focus",
-  description: "Clear the currently focused element.",
+  description: "Leave nothing focused. The next arrow key, D-pad or stick press focuses the first object again.",
   params: [],
 };
 

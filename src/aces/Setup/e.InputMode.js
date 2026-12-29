@@ -1,6 +1,6 @@
 export const config = {
   returnType: "string",
-  description: 'Active input mode: "mouse_keyboard", "gamepad", or "touch".',
+  description: 'What the player used last: "mouse_keyboard", "gamepad" or "touch".',
   params: [],
 };
 

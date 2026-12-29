@@ -1,8 +1,7 @@
 export const config = {
-  listName: "On back requested",
-  displayText: "On back requested",
-  description:
-    "Triggered when back is pressed, before UIDirector is told. Call Cancel back to intercept.",
+  listName: "On back pressed",
+  displayText: "On back pressed",
+  description: "Triggered when the player presses back (Escape or gamepad B). UIDirector then closes the top popup or goes back a screen, unless you use Cancel back.",
   isTrigger: true,
   params: [],
 };

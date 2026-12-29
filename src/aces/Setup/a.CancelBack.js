@@ -1,8 +1,7 @@
 export const config = {
   listName: "Cancel back",
-  displayText: "Cancel back navigation",
-  description:
-    "Call inside On back requested to stop UIForge from delegating back to UIDirector.",
+  displayText: "Cancel back",
+  description: "Use in On back pressed to stop UIDirector from going back, so your events can do something else.",
   params: [],
 };
 

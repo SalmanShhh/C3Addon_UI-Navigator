@@ -1,6 +1,8 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work.
 export const config = {
+  isDeprecated: true,
   returnType: "string",
-  description: "Input mode that was active before the last switch.",
+  description: "Deprecated. Input mode that was active before the last switch.",
   params: [],
 };
 

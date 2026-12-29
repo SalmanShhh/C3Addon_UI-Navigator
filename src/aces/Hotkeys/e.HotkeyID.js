@@ -1,6 +1,6 @@
 export const config = {
   returnType: "string",
-  description: "ID of the hotkey that fired. Valid inside On hotkey pressed.",
+  description: "Name of the hotkey that was pressed, in On hotkey pressed.",
   params: [],
 };
 

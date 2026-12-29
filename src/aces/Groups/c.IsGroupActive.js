@@ -1,15 +1,16 @@
 export const config = {
-  listName: "Is group active",
-  displayText: "Group {0} is active",
-  description: "True when the named group is on top of the focus stack.",
+  listName: "Is current menu",
+  displayText: "{0} is the current menu",
+  description: "True if this menu is open and has focus.",
   isTrigger: false,
   isInvertible: true,
   params: [
     {
       id: "groupName",
-      name: "Group",
-      desc: "Focus group name to test.",
+      name: "Menu",
+      desc: "Name of the menu to check.",
       type: "string",
+      autocompleteId: "salmanshh_uiforge_menu",
       initialValue: '""',
     },
   ],

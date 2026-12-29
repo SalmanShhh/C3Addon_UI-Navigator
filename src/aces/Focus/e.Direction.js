@@ -1,7 +1,6 @@
 export const config = {
   returnType: "string",
-  description:
-    'Last navigation direction ("up", "down", "left", "right", or "next"/"previous" for Tab). Valid inside On navigated.',
+  description: 'The way focus last moved: "up", "down", "left", "right", or "next" / "previous" for Tab.',
   params: [],
 };
 

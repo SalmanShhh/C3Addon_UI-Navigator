@@ -1,14 +1,15 @@
 export const config = {
   listName: "On hotkey pressed",
   displayText: "On hotkey {0} pressed",
-  description: "Triggered when a registered hotkey fires. Leave the ID blank to match any hotkey.",
+  description: "Triggered when the player presses the key or gamepad button of a hotkey. Leave the name empty for any hotkey.",
   isTrigger: true,
   params: [
     {
       id: "hotkeyId",
-      name: "Hotkey ID",
-      desc: "Hotkey ID filter (blank = any).",
+      name: "Hotkey",
+      desc: "Name of the hotkey. Empty = any hotkey.",
       type: "string",
+      autocompleteId: "salmanshh_uiforge_hotkey",
       initialValue: '""',
     },
   ],

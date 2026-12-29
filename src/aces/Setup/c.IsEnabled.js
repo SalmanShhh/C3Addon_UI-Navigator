@@ -1,7 +1,7 @@
 export const config = {
   listName: "Is enabled",
   displayText: "Is enabled",
-  description: "True while UIForge is routing input.",
+  description: "True if UIForge is reading input.",
   isTrigger: false,
   isInvertible: true,
   params: [],

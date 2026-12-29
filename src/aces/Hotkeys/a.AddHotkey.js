@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by Set hotkey key / Set hotkey gamepad button.
 export const config = {
-  listName: "Add hotkey",
+  isDeprecated: true,
+  listName: "Add hotkey (deprecated)",
   displayText: "Add hotkey {0}: key {1}, button {2}, in group {3}",
   description:
     "Register a hotkey bound to a keyboard key and/or gamepad button. Blank group = global.",

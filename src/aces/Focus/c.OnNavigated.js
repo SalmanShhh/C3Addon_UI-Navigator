@@ -1,7 +1,7 @@
 export const config = {
-  listName: "On navigated",
-  displayText: "On navigated",
-  description: "Triggered when a directional navigation move changes focus.",
+  listName: "On focus moved",
+  displayText: "On focus moved",
+  description: "Triggered when the player moves focus with the arrow keys, Tab, D-pad or stick. Good for a move sound, because it does not trigger when a menu opens.",
   isTrigger: true,
   params: [],
 };

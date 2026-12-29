@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by Add object to menu.
 export const config = {
-  listName: "Register element",
+  isDeprecated: true,
+  listName: "Register element (deprecated)",
   displayText: "Register {0} in group {1}, order {2}",
   description:
     "Register an object UID as focusable. Only needed for objects without a UIForge-aware behavior. Blank group uses the object's layer name.",

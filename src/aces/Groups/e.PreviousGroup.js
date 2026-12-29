@@ -1,7 +1,9 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work.
 export const config = {
+  isDeprecated: true,
   returnType: "string",
   description:
-    "Group that was active before the last change, or empty string. Useful inside On group changed.",
+    "Deprecated. Group that was active before the last change, or empty string. Useful inside On group changed.",
   params: [],
 };
 

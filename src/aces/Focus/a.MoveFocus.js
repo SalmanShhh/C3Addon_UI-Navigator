@@ -1,5 +1,7 @@
+// Deprecated in 1.3: hidden in the editor, kept so existing projects still work. Replaced by Simulate control.
 export const config = {
-  listName: "Move focus",
+  isDeprecated: true,
+  listName: "Move focus (deprecated)",
   displayText: "Move focus {0}",
   description: "Move focus one step in the given direction using the current navigation mode.",
   params: [

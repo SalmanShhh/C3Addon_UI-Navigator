@@ -39,8 +39,16 @@ const GAMEPAD_BUTTON_INDEX = {
 
 // The UIDirector addon's stable plugin/addon id (its config.caw.js `id`). Object NAMES
 // can be renamed freely in the editor, but the addon id never changes — so UIForge
-// resolves UIDirector by this id first, and only falls back to the configured name.
+// resolves UIDirector (and the Gamepad object, by its plugin id) this way.
 const UIDIRECTOR_ADDON_ID = "salmanshh_uidirector";
+const GAMEPAD_PLUGIN_ID = "gamepad";
+
+// ButtonKit's default focus order. Objects sharing it are ordered by position.
+const UNSET_FOCUS_ORDER = -1;
+
+// Combo parameter items, in the order the actions list them.
+const GAMEPAD_BUTTONS = ["a", "b", "x", "y", "lb", "rb", "lt", "rt", "back", "start", "l3", "r3"];
+const SIMULATED_CONTROLS = ["up", "down", "left", "right", "next", "previous", "confirm", "back"];
 
 export default function (parentClass) {
   return class extends parentClass {
@@ -48,29 +56,20 @@ export default function (parentClass) {
       super();
       const properties = this._getInitProperties();
 
-      // Property order mirrors config.caw.js (no value-less group/info/link
-      // properties are used, so indices map 1:1).
-      // Setup: 0:navigation(combo) 1:wrapAround 2:focusFirstAuto
-      // Advanced: 3:followUIDirector 4:groupByLayer 5:pollGamepad 6:pollTouch
-      //           7:uidirectorObject 8:gamepadObject 9:touchObject 10:debugMode
-      // Enabled lives at the bottom of the panel: 11:enabled
-      // Appended later for compatibility: 12:keyboardNavigation
+      // Same order as config.caw.js, whose group rows take no value slot.
       this._navigationMode = this._combo(properties[0], ["spatial", "ordered"]);
       this._wrapNavigation = !!properties[1];
       this._autoFocusFirst = !!properties[2];
-      this._followUIDirector = !!properties[3];
-      this._autoLayerGrouping = !!properties[4];
-      this._gamepadAutoPoll = !!properties[5];
-      this._touchAutoPoll = !!properties[6];
-      this._uidirectorObjectName = String(properties[7] ?? "UIDirector");
-      this._gamepadObjectName = String(properties[8] ?? "Gamepad");
-      // properties[9] (Touch Object) is unused since 1.2: touch comes from pointer events.
-      this._debugMode = !!properties[10];
-      this._enabled = !!properties[11];
-      this._keyboardNavigation = properties[12] === undefined ? true : !!properties[12];
+      this._keyboardNavigation = !!properties[3];
+      this._gamepadAutoPoll = !!properties[4];
+      this._touchAutoPoll = !!properties[5];
+      this._followUIDirector = !!properties[6];
+      this._autoLayerGrouping = !!properties[7];
+      this._debugMode = !!properties[8];
+      this._enabled = !!properties[9];
 
       // Input bindings and nav feel ship with sensible defaults and are tuned at
-      // runtime via Set input keys / Set nav feel rather than through properties.
+      // runtime via Set gamepad buttons / Set back key / Set focus movement rather than through properties.
       this._confirmButton = "a";
       this._backButton = "b";
       this._backKey = "Escape";
@@ -127,8 +126,8 @@ export default function (parentClass) {
       this._lastUIDirectorLayer = "";
       this._lastUIDirectorState = "";
       this._uidirectorSynced = false;
-      // Cached UIDirector instance, resolved by addon id (see _resolveUIDirectorInstance).
-      this._uidirectorInstance = null;
+      // Object types found by plugin id (see _findObjectTypeByPlugin).
+      this._objectTypesByPlugin = new Map();
 
       this._cancelBackRequested = false;
 
@@ -194,6 +193,15 @@ export default function (parentClass) {
           }
         }),
       ];
+
+      // UIForge is global, so without this a menu opened by events would stay open after its
+      // layout ends. A menu closes when none of its objects survive into the next layout;
+      // menus with global objects stay open, and so do names that never had any objects.
+      this._menusWithObjects = new Set();
+      this._onLayoutEnd = () => this._rememberMenusWithObjects();
+      this._onLayoutStart = () => this._closeMenusOfEndedLayout();
+      this.runtime.addEventListener("beforeanylayoutend", this._onLayoutEnd);
+      this.runtime.addEventListener("beforeanylayoutstart", this._onLayoutStart);
 
       // _tick drives polling/sync and _tick2 handles held-direction repeat.
       this._setTicking(true);
@@ -302,6 +310,8 @@ export default function (parentClass) {
     _release() {
       this._unbindGamepadObjectEvents();
       this._listenToRuntimePointers(false);
+      this.runtime.removeEventListener("beforeanylayoutend", this._onLayoutEnd);
+      this.runtime.removeEventListener("beforeanylayoutstart", this._onLayoutStart);
       for (const unsubscribe of this._hubUnsubscribers ?? []) {
         unsubscribe();
       }
@@ -370,7 +380,7 @@ export default function (parentClass) {
       this._hotkeys.clear();
       for (const [hotkeyId, data] of o.hotkeys ?? []) {
         this._hotkeys.set(String(hotkeyId), {
-          key: String(data?.key ?? ""),
+          key: this._normalizeKey(data?.key),
           gamepadBtn: this._normalizeGamepadBindingName(data?.gamepadBtn, ""),
           groupName: String(data?.groupName ?? ""),
         });
@@ -435,23 +445,9 @@ export default function (parentClass) {
       // Build a sorted, live-only list once, then share it with nav/focus methods.
       // Members are the active group's own entries plus layer-grouped entries whose
       // layer sits under a layer named like the group (buttons on a screen's sublayer).
-      const entries = [];
-      const seen = new Set();
-      for (const [groupName, groupMap] of this._focusGroups) {
-        const direct = groupName === this._activeGroupName;
-        for (const entry of groupMap.values()) {
-          if (seen.has(entry.uid)) {
-            continue;
-          }
-          if (!direct && !(entry.fromLayer && this._isUnderLayerNamed(entry.uid, this._activeGroupName))) {
-            continue;
-          }
-          if (this._isFocusableInteractive(entry.uid)) {
-            seen.add(entry.uid);
-            entries.push(entry);
-          }
-        }
-      }
+      const entries = this._getMenuMembers(this._activeGroupName).filter((entry) =>
+        this._isFocusableInteractive(entry.uid)
+      );
 
       // Equal order values (e.g. every ButtonKit default of -1) fall back to reading
       // order: top-to-bottom, then left-to-right, then UID for full determinism.
@@ -467,6 +463,23 @@ export default function (parentClass) {
         return a.uid - b.uid;
       });
       return entries;
+    }
+
+    // Every entry of a group, focusable right now or not.
+    _getMenuMembers(menuName) {
+      const members = new Map();
+      for (const [groupName, groupMap] of this._focusGroups) {
+        const direct = groupName === menuName;
+        for (const entry of groupMap.values()) {
+          if (members.has(entry.uid)) {
+            continue;
+          }
+          if (direct || (entry.fromLayer && this._isUnderLayerNamed(entry.uid, menuName))) {
+            members.set(entry.uid, entry);
+          }
+        }
+      }
+      return [...members.values()];
     }
 
     // True when the instance's layer has an ancestor (not itself) named layerName.
@@ -814,11 +827,61 @@ export default function (parentClass) {
         return;
       }
 
-      this._getBehaviorWith(this._focusedUID, "_activate")?._activate();
+      // On chosen fires first, while FocusedUID is still the chosen object: a button's own
+      // click events may open another menu.
+      const uid = this._focusedUID;
+      this._trigger("OnObjectChosen");
+      this._getBehaviorWith(uid, "_activate")?._activate();
     }
 
-    _resolveObjectType(objectName) {
-      return this.runtime.objects?.[objectName] ?? null;
+    _setFocusToObject(objectClass) {
+      const target = this._pickedInstances(objectClass).find((i) => this._isFocusableInteractive(i.uid));
+      if (target) {
+        this._setFocusInternal(target.uid);
+      } else {
+        this._debug("set focus", "no picked instance can be focused");
+      }
+    }
+
+    _isObjectFocused(objectClass) {
+      return this._pickedInstances(objectClass).some((i) => i.uid === this._focusedUID);
+    }
+
+    _isObjectChosen(objectClass) {
+      return (objectClass?.getAllInstances() ?? []).some((i) => i.uid === this._focusedUID);
+    }
+
+    _pickedInstances(objectClass) {
+      return objectClass?.getPickedInstances() ?? [];
+    }
+
+    _addObjectToMenu(objectClass, menu) {
+      for (const instance of this._pickedInstances(objectClass)) {
+        this._unregister(instance.uid);
+        this._register(instance.uid, menu, UNSET_FOCUS_ORDER);
+      }
+    }
+
+    _removeObjectFromMenus(objectClass) {
+      for (const instance of this._pickedInstances(objectClass)) {
+        this._unregister(instance.uid);
+      }
+    }
+
+    // The project's object type for a plugin, whatever it is named. Each is searched for
+    // once: object types never change while the project runs.
+    _findObjectTypeByPlugin(pluginId) {
+      if (!this._objectTypesByPlugin.has(pluginId)) {
+        const type = Object.values(this.runtime.objects).find(
+          (t) => String(t?.plugin?.id ?? "").toLowerCase() === pluginId
+        );
+        this._objectTypesByPlugin.set(pluginId, type ?? null);
+      }
+      return this._objectTypesByPlugin.get(pluginId);
+    }
+
+    _resolveGamepadType() {
+      return this._findObjectTypeByPlugin(GAMEPAD_PLUGIN_ID);
     }
 
     _resolveObjectInstance(objectName) {
@@ -830,63 +893,8 @@ export default function (parentClass) {
       return instances[0] ?? null;
     }
 
-    // Resolve UIDirector by its stable addon id so a renamed object never breaks the link.
-    // Cached because this is polled every tick; the cache is revalidated cheaply and the
-    // full object-type scan only runs when the cache is empty or the instance is gone.
     _resolveUIDirectorInstance() {
-      if (this._uidirectorInstance && this._instanceIsAlive(this._uidirectorInstance)) {
-        return this._uidirectorInstance;
-      }
-      const found =
-        this._resolveInstanceByAddonId(UIDIRECTOR_ADDON_ID) ??
-        this._resolveObjectInstance(this._uidirectorObjectName);
-      this._uidirectorInstance = found;
-      return found;
-    }
-
-    _resolveInstanceByAddonId(addonId) {
-      const objects = this.runtime?.objects;
-      if (!objects) {
-        return null;
-      }
-      // runtime.objects is keyed by editor object name, so enumerate its values and read
-      // each type's plugin id off an instance rather than trusting the (renamable) key.
-      for (const objectType of Object.values(objects)) {
-        const instance = this._firstInstanceOf(objectType);
-        if (instance && this._addonIdOf(instance) === addonId) {
-          return instance;
-        }
-      }
-      return null;
-    }
-
-    _firstInstanceOf(objectType) {
-      if (objectType && typeof objectType.getFirstInstance === "function") {
-        return objectType.getFirstInstance() ?? null;
-      }
-      if (objectType && typeof objectType.getAllInstances === "function") {
-        return objectType.getAllInstances()[0] ?? null;
-      }
-      return null;
-    }
-
-    _addonIdOf(instance) {
-      const pluginId =
-        instance?.objectType?.plugin?.id ??
-        instance?.plugin?.id ??
-        instance?.type?.plugin?.id;
-      return String(pluginId ?? "").trim().toLowerCase();
-    }
-
-    _instanceIsAlive(instance) {
-      const uid = instance?.uid;
-      if (uid === undefined || uid === null) {
-        return false;
-      }
-      if (typeof this.runtime?.getInstanceByUid === "function") {
-        return !!this.runtime.getInstanceByUid(uid);
-      }
-      return true;
+      return this._findObjectTypeByPlugin(UIDIRECTOR_ADDON_ID)?.getFirstInstance() ?? null;
     }
 
     _readExternalExpression(instance, key) {
@@ -924,7 +932,7 @@ export default function (parentClass) {
     }
 
     _ensureGamepadObjectBinding() {
-      const gamepadType = this._resolveObjectType(this._gamepadObjectName);
+      const gamepadType = this._resolveGamepadType();
       if (gamepadType === this._gamepadObjectTypeRef) {
         this._updateGamepadAddonDeadzone(gamepadType);
         return gamepadType;
@@ -1142,7 +1150,7 @@ export default function (parentClass) {
     }
 
     _snapshotFromGamepadObject() {
-      const gamepadObj = this._resolveObjectType(this._gamepadObjectName);
+      const gamepadObj = this._resolveGamepadType();
       if (!gamepadObj) {
         return null;
       }
@@ -1711,12 +1719,51 @@ export default function (parentClass) {
       if (!d) {
         return;
       }
+      this._setNavVisible(true);
       this._triggerNavigation(d);
+    }
+
+    // One press of a menu control. Shows the focus, like the real control would, and lets
+    // Enter/Space choose afterwards (e.g. when W/A/S/D are mapped to the arrows).
+    _simulateControl(control) {
+      if (!this._enabled) {
+        return;
+      }
+      const name = this._combo(control, SIMULATED_CONTROLS);
+      if (name === "back") {
+        this._requestBack("event");
+        return;
+      }
+      this._setNavVisible(true);
+      if (name === "confirm") {
+        this._activateFocused();
+        return;
+      }
+      this._keyboardConfirmArmed = true;
+      if (name === "next" || name === "previous") {
+        this._triggerSequentialNavigation(name === "next" ? 1 : -1);
+      } else {
+        this._triggerNavigation(name);
+      }
+    }
+
+    _closeMenu(which) {
+      if (this._combo(which, ["current", "all"]) === "all") {
+        this._clearFocusStack();
+      } else {
+        this._popFocusGroup();
+      }
     }
 
     _pushFocusGroup(groupName) {
       const name = String(groupName ?? "").trim();
       if (!name) {
+        return;
+      }
+
+      // Opening the menu that already has focus changes nothing.
+      if (name === this._activeGroupName) {
+        this._ensureValidFocus();
         return;
       }
 
@@ -1744,6 +1791,62 @@ export default function (parentClass) {
       this._applyAutoFocusPolicy();
 
       this._trigger("OnGroupChanged");
+    }
+
+    _rememberMenusWithObjects() {
+      this._menusWithObjects.clear();
+      for (const name of this._focusStack.slice(this._directorGroupCount)) {
+        const uids = this._getMenuMembers(name).map((entry) => entry.uid);
+        if (uids.length) {
+          this._menusWithObjects.add([name, uids]);
+        }
+      }
+    }
+
+    _closeMenusOfEndedLayout() {
+      const isAlive = (uid) => !!this.runtime.getInstanceByUid(uid);
+      const ended = new Set();
+      for (const [name, uids] of this._menusWithObjects) {
+        if (!uids.some(isAlive)) {
+          ended.add(name);
+        }
+      }
+      this._menusWithObjects.clear();
+
+      // Objects of the ended layout are gone for good: UIDs are never reused.
+      for (const [groupName, group] of this._focusGroups) {
+        for (const uid of group.keys()) {
+          if (!isAlive(uid)) {
+            group.delete(uid);
+          }
+        }
+        if (group.size === 0) {
+          this._focusGroups.delete(groupName);
+        }
+      }
+
+      // UIDirector keeps its screens when the layout changes: drop those this layout lacks.
+      const screens = this._focusStack
+        .slice(0, this._directorGroupCount)
+        .filter((name) => this._layerExists(name));
+      const menus = this._focusStack
+        .slice(this._directorGroupCount)
+        .filter((name) => !ended.has(name));
+      if (screens.length + menus.length === this._focusStack.length) {
+        return;
+      }
+
+      const previousTop = this._activeGroupName;
+      this._focusStack = [...screens, ...menus];
+      this._directorGroupCount = screens.length;
+      this._activeGroupName = this._focusStack[this._focusStack.length - 1] ?? "";
+      this._pruneFocusMemory();
+      this._applyAutoFocusPolicy();
+      // Not announced with On menu changed: the layout that opened the menu is gone.
+      if (this._activeGroupName !== previousTop) {
+        this._previousGroupName = previousTop;
+        this._debug("menus closed with their layout", `${previousTop} -> ${this._activeGroupName}`);
+      }
     }
 
     _clearFocusStack() {
@@ -1781,6 +1884,24 @@ export default function (parentClass) {
         groupName: String(groupName ?? "").trim(),
       });
       this._debug("hotkey added", idKey);
+    }
+
+    // Gives a hotkey a key or a gamepad button, keeping the other one if it has it.
+    _bindHotkey(hotkeyId, slot, value, menu) {
+      const idKey = String(hotkeyId ?? "").trim();
+      if (!idKey) {
+        return;
+      }
+      const hotkey = this._hotkeys.get(idKey) ?? { key: "", gamepadBtn: "", groupName: "" };
+      hotkey[slot] = slot === "key" ? this._normalizeKey(value) : this._combo(value, GAMEPAD_BUTTONS);
+      hotkey.groupName = String(menu ?? "").trim();
+      this._hotkeys.set(idKey, hotkey);
+      this._debug("hotkey set", `${idKey} ${slot}=${hotkey[slot]}`);
+    }
+
+    // Keys are either a key code number (key picker) or a KeyboardEvent.code string.
+    _normalizeKey(key) {
+      return typeof key === "number" ? key : String(key ?? "").trim();
     }
 
     _removeHotkey(hotkeyId) {
@@ -1934,6 +2055,17 @@ export default function (parentClass) {
         "input keys",
         `confirm=${this._confirmButton} back=${this._backButton} key=${this._backKey}`
       );
+    }
+
+    _setGamepadButtons(confirm, back) {
+      this._confirmButton = this._combo(confirm, GAMEPAD_BUTTONS);
+      this._backButton = this._combo(back, GAMEPAD_BUTTONS);
+      this._debug("gamepad buttons", `confirm=${this._confirmButton} back=${this._backButton}`);
+    }
+
+    _setBackKey(key) {
+      this._backKey = this._normalizeKey(key) || this._backKey;
+      this._debug("back key", this._backKey);
     }
 
     _setNavFeel(delayMs, rateMs, deadzone, spatialBias) {
