@@ -4,7 +4,16 @@ UIForge lets players use your menus with a gamepad, keyboard, mouse or touch. It
 
 It does not draw anything or show and hide layers. Your events do that, or UIDirector does.
 
-**See it working:** open `Examples/UIForge Example.c3p`. It has one small layout for each feature. Install UIForge, UIDirector, ButtonKit and Virtual Cursor first.
+**See it working:** open `Examples/UIForge Example.c3p`. Install UIForge, UIDirector, ButtonKit and Virtual Cursor first. Every layout has its own short event sheet, so you can copy the part you need:
+
+| One feature each | In a game |
+|---|---|
+| Buttons | Pause screen |
+| Your own sprites | Settings |
+| Pop-up menu | Level select |
+| Hotkeys and hints | Shop |
+| With UIDirector | Conversation |
+| With Virtual Cursor | Simple game, with a title, pause and game over menu |
 
 ## Quick start
 
@@ -51,6 +60,22 @@ Show the layer and open its menu. Focus stays inside until you close it, then re
 To stop clicks reaching the menu below, also set its layer to not interactive. Set it back to interactive **before** Close menu, so its objects can be focused again.
 
 Menus you open close by themselves when the layout ends.
+
+## Pause screen
+
+While the game is running no menu is open, so one button can both pause and continue:
+
+| Event | Action |
+|---|---|
+| UIForge: On back pressed | |
+| . . . UIForge: No menu is open | System: Set time scale to `0` |
+| | System: Set layer `"Pause"` visible |
+| | UIForge: Open menu `"Pause"` |
+| . . . System: Else | System: Set time scale to `1` |
+| | System: Set layer `"Pause"` invisible |
+| | UIForge: Close current menu |
+
+UIForge ignores the time scale, so the menu still works while the game is stopped. The time scale stays the same when the layout changes: set it back to `1` if the player quits from the pause menu.
 
 ## Your own sprites
 

@@ -1,28 +1,17 @@
 <img src="./src/icon.svg" width="100" /><br>
 # UIForge
 <i>Lets players use your menus with a gamepad, keyboard, mouse or touch. Works by itself with UIDirector, ButtonKit and Virtual Cursor.</i> <br>
-### Version 1.3.0.0
+### Version 1.3.1.0
 
-[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.3.0.0.c3addon/salmanshh_uiforge-1.3.0.0.c3addon)
+[<img src="https://placehold.co/200x50/4493f8/FFF?text=Download&font=montserrat" width="200"/>](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases/download/salmanshh_uiforge-1.3.1.0.c3addon/salmanshh_uiforge-1.3.1.0.c3addon)
 <br>
 <sub> [See all releases](https://github.com/SalmanShhh/C3Addon_UI-Forge/releases) </sub> <br>
 
-#### What's New in 1.3.0.0
-- **Added:** Example project with a layout for each feature: Examples/UIForge Example.c3p.
-- **Added:** Set focus, Is focused, Add object to menu and Remove object from menus let you pick an object instead of typing a UID.
-- **Added:** On chosen: triggered when the player chooses an object with a gamepad or the keyboard, so menus also work with plain Sprites.
-- **Added:** Simulate control: press Up, Down, Left, Right, Next, Previous, Confirm or Back from events, for on-screen buttons or your own keys.
-- **Added:** Set hotkey key and Set back key use the key picker; Set hotkey gamepad button and Set gamepad buttons use a list of buttons.
-- **Added:** Menu and hotkey names autocomplete.
-- **Changed:** Focus groups are now called menus: Push group is Open menu, and Close menu replaces Pop group and Clear groups.
-- **Changed:** Actions, conditions, expressions and properties use plainer names and descriptions. Properties are grouped.
-- **Changed:** Replaced actions, conditions and expressions are hidden in the editor. Projects that use them keep working.
-- **Changed:** The UIDirector Object, Gamepad Object and Touch Object properties are gone: UIForge finds these objects by itself, whatever they are named.
-- **Changed:** Menus opened by events close when their layout ends.
-- **Changed:** Opening the menu that already has focus no longer opens it twice.
-- **Changed:** New, shorter guide.
-- **Fixed:** After changing layout, screens of the previous layout stayed on the list of open menus.
-- **Fixed:** Moving focus from events did not show the focus highlight after the mouse had been used.
+#### What's New in 1.3.1.0
+- **Added:** Six more layouts in the example project: Pause screen, Settings, Level select, Shop, Conversation and a small playable game.
+- **Added:** Pause screen section in the guide.
+- **Fixed:** Holding a direction did not keep moving focus while the time scale was 0, such as in a pause menu.
+- **Fixed:** A menu stayed open when its layout was restarted.
 
 <sub>[View full changelog](#changelog)</sub>
 
@@ -148,6 +137,12 @@ npm run dev
 
 ---
 ## Changelog
+
+**1.3.1.0**
+- **Added:** Six more layouts in the example project: Pause screen, Settings, Level select, Shop, Conversation and a small playable game.
+- **Added:** Pause screen section in the guide.
+- **Fixed:** Holding a direction did not keep moving focus while the time scale was 0, such as in a pause menu.
+- **Fixed:** A menu stayed open when its layout was restarted.
 
 **1.3.0.0**
 - **Added:** Example project with a layout for each feature: Examples/UIForge Example.c3p.

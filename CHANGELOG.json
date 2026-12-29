@@ -38,5 +38,10 @@
     "added": "Example project with a layout for each feature: Examples/UIForge Example.c3p.\nSet focus, Is focused, Add object to menu and Remove object from menus let you pick an object instead of typing a UID.\nOn chosen: triggered when the player chooses an object with a gamepad or the keyboard, so menus also work with plain Sprites.\nSimulate control: press Up, Down, Left, Right, Next, Previous, Confirm or Back from events, for on-screen buttons or your own keys.\nSet hotkey key and Set back key use the key picker; Set hotkey gamepad button and Set gamepad buttons use a list of buttons.\nMenu and hotkey names autocomplete.",
     "changed": "Focus groups are now called menus: Push group is Open menu, and Close menu replaces Pop group and Clear groups.\nActions, conditions, expressions and properties use plainer names and descriptions. Properties are grouped.\nReplaced actions, conditions and expressions are hidden in the editor. Projects that use them keep working.\nThe UIDirector Object, Gamepad Object and Touch Object properties are gone: UIForge finds these objects by itself, whatever they are named.\nMenus opened by events close when their layout ends.\nOpening the menu that already has focus no longer opens it twice.\nNew, shorter guide.",
     "fixed": "After changing layout, screens of the previous layout stayed on the list of open menus.\nMoving focus from events did not show the focus highlight after the mouse had been used."
+  },
+  "1.3.1.0": {
+    "added": "Six more layouts in the example project: Pause screen, Settings, Level select, Shop, Conversation and a small playable game.\nPause screen section in the guide.",
+    "changed": "",
+    "fixed": "Holding a direction did not keep moving focus while the time scale was 0, such as in a pause menu.\nA menu stayed open when its layout was restarted."
   }
 }

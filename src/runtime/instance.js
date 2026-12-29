@@ -248,7 +248,8 @@ export default function (parentClass) {
     }
 
     _tick() {
-      this._elapsedMs += this.runtime.dt * 1000;
+      // Real time, so holding a direction also repeats in a pause menu at time scale 0.
+      this._elapsedMs += this.runtime.dtRaw * 1000;
       this._ensureRouterSlot();
 
       // Screen-following mirrors UIDirector's stack and is independent of input
@@ -1796,27 +1797,31 @@ export default function (parentClass) {
     _rememberMenusWithObjects() {
       this._menusWithObjects.clear();
       for (const name of this._focusStack.slice(this._directorGroupCount)) {
-        const uids = this._getMenuMembers(name).map((entry) => entry.uid);
-        if (uids.length) {
-          this._menusWithObjects.add([name, uids]);
+        const objects = this._getMenuMembers(name)
+          .map((entry) => this.runtime.getInstanceByUid(entry.uid))
+          .filter(Boolean);
+        if (objects.length) {
+          this._menusWithObjects.add([name, objects]);
         }
       }
     }
 
     _closeMenusOfEndedLayout() {
-      const isAlive = (uid) => !!this.runtime.getInstanceByUid(uid);
+      // Compare the objects, not their UIDs: a layout that starts again gives its objects the
+      // same UIDs as before.
+      const survived = (instance) => this.runtime.getInstanceByUid(instance.uid) === instance;
       const ended = new Set();
-      for (const [name, uids] of this._menusWithObjects) {
-        if (!uids.some(isAlive)) {
+      for (const [name, objects] of this._menusWithObjects) {
+        if (!objects.some(survived)) {
           ended.add(name);
         }
       }
       this._menusWithObjects.clear();
 
-      // Objects of the ended layout are gone for good: UIDs are never reused.
+      // Forget objects that no longer exist.
       for (const [groupName, group] of this._focusGroups) {
         for (const uid of group.keys()) {
-          if (!isAlive(uid)) {
+          if (!this.runtime.getInstanceByUid(uid)) {
             group.delete(uid);
           }
         }
