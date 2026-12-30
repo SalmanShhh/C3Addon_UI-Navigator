@@ -92,6 +92,10 @@ export default function (parentClass) {
       this._focusStack = [];
       this._focusedUID = -1;
       this._previousFocusUID = -1;
+      // The object being chosen while On chosen runs, or -1 (see _activateFocused).
+      this._chosenUID = -1;
+      // The focused object, once it is taken out of its menus (see _leaveRemovedFocus).
+      this._removedFocusUID = -1;
       this._activeGroupName = "";
       this._previousGroupName = "";
 
@@ -239,7 +243,16 @@ export default function (parentClass) {
     }
 
     _trigger(method) {
-      super._trigger(self.C3[AddonTypeMap[addonType]][id].Cnds[method]);
+      // Opening a menu inside On chosen runs other triggers: those see the new focus.
+      const chosenUID = this._chosenUID;
+      if (method !== "OnObjectChosen") {
+        this._chosenUID = -1;
+      }
+      try {
+        super._trigger(self.C3[AddonTypeMap[addonType]][id].Cnds[method]);
+      } finally {
+        this._chosenUID = chosenUID;
+      }
     }
 
     onCreate() {
@@ -251,6 +264,7 @@ export default function (parentClass) {
       // Real time, so holding a direction also repeats in a pause menu at time scale 0.
       this._elapsedMs += this.runtime.dtRaw * 1000;
       this._ensureRouterSlot();
+      this._leaveRemovedFocus();
 
       // Screen-following mirrors UIDirector's stack and is independent of input
       // routing, so it keeps running even while UIForge is disabled. A UIDirector that
@@ -594,19 +608,23 @@ export default function (parentClass) {
       if (this._focusedUID >= 0 && this._isFocusableInteractive(this._focusedUID)) {
         return;
       }
+      this._focusFirstOrNothing();
+    }
 
-      if (!this._autoFocusFirst) {
-        this._setFocusInternal(-1);
-        return;
+    _focusFirstOrNothing() {
+      const first = this._autoFocusFirst ? this._getActiveGroupEntries()[0] : null;
+      this._setFocusInternal(first?.uid ?? -1);
+    }
+
+    // Moves focus off an object that was taken out of its menus. Not done by _unregister
+    // itself, because ButtonKit changes a button's menu or order by removing it and adding
+    // it back: a button that is in the current menu again keeps its focus.
+    _leaveRemovedFocus() {
+      const uid = this._removedFocusUID;
+      this._removedFocusUID = -1;
+      if (uid >= 0 && uid === this._focusedUID && !this._isInActiveGroup(uid)) {
+        this._focusFirstOrNothing();
       }
-
-      const entries = this._getActiveGroupEntries();
-      if (!entries.length) {
-        this._setFocusInternal(-1);
-        return;
-      }
-
-      this._setFocusInternal(entries[0].uid);
     }
 
     _directionFromAxis(x, y) {
@@ -828,10 +846,17 @@ export default function (parentClass) {
         return;
       }
 
-      // On chosen fires first, while FocusedUID is still the chosen object: a button's own
-      // click events may open another menu.
+      // On chosen fires first: a button's own click events may open another menu. Every
+      // On chosen event sees the object that was chosen, even if an earlier one moved focus,
+      // so one press never chooses two objects.
       const uid = this._focusedUID;
-      this._trigger("OnObjectChosen");
+      const outerChosenUID = this._chosenUID;
+      this._chosenUID = uid;
+      try {
+        this._trigger("OnObjectChosen");
+      } finally {
+        this._chosenUID = outerChosenUID;
+      }
       this._getBehaviorWith(uid, "_activate")?._activate();
     }
 
@@ -849,7 +874,8 @@ export default function (parentClass) {
     }
 
     _isObjectChosen(objectClass) {
-      return (objectClass?.getAllInstances() ?? []).some((i) => i.uid === this._focusedUID);
+      const uid = this._expFocusedUID();
+      return (objectClass?.getAllInstances() ?? []).some((i) => i.uid === uid);
     }
 
     _pickedInstances(objectClass) {
@@ -861,12 +887,14 @@ export default function (parentClass) {
         this._unregister(instance.uid);
         this._register(instance.uid, menu, UNSET_FOCUS_ORDER);
       }
+      this._leaveRemovedFocus();
     }
 
     _removeObjectFromMenus(objectClass) {
       for (const instance of this._pickedInstances(objectClass)) {
         this._unregister(instance.uid);
       }
+      this._leaveRemovedFocus();
     }
 
     // The project's object type for a plugin, whatever it is named. Each is searched for
@@ -1698,6 +1726,7 @@ export default function (parentClass) {
       }
 
       if (this._focusedUID === uidNum) {
+        this._removedFocusUID = uidNum;
         this._ensureValidFocus();
       }
     }
@@ -1876,6 +1905,7 @@ export default function (parentClass) {
 
     _unregisterFocusable(uid) {
       this._unregister(uid);
+      this._leaveRemovedFocus();
     }
 
     _addHotkey(hotkeyId, key, gamepadBtn, groupName) {
@@ -2117,8 +2147,9 @@ export default function (parentClass) {
       return !filter || filter === this._activeHotkeyID;
     }
 
+    // In On chosen this is the chosen object, also after an action there has moved focus.
     _expFocusedUID() {
-      return this._focusedUID;
+      return this._chosenUID >= 0 ? this._chosenUID : this._focusedUID;
     }
 
     _expPreviousFocusUID() {
