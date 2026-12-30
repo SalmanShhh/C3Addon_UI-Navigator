@@ -528,11 +528,11 @@ This guide uses the names in the newest versions. Some were different before:
 
 | This guide | Before |
 |---|---|
-| UIDirector 1.5: Set up layer | Setup layer |
-| UIDirector 1.5: Set up layer as HUD | Set layer state |
-| UIDirector 1.5: Show popup, Hide popup | Popup (Show, Hide) |
-| UIDirector 1.5: Show notification | Popup (Show timed) |
-| UIDirector 1.5: Set game time scale while open | Set timescale |
+| UIDirector 1.4: Set up layer | Setup layer |
+| UIDirector 1.4: Set up layer as HUD | Set layer state |
+| UIDirector 1.4: Show popup, Hide popup | Popup (Show, Hide) |
+| UIDirector 1.4: Show notification | Popup (Show timed) |
+| UIDirector 1.4: Set game time scale while open | Set timescale |
 | ButtonKit 1.2: On hovered or focused | On hovered, On focused |
 | ButtonKit 1.2: Set menu | Set focus group, Set focus order |
 | ButtonKit 1.2: Set next focus | Set nav neighbour |
