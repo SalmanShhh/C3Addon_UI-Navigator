@@ -203,9 +203,30 @@ export default function (parentClass) {
       // menus with global objects stay open, and so do names that never had any objects.
       this._menusWithObjects = new Set();
       this._onLayoutEnd = () => this._rememberMenusWithObjects();
-      this._onLayoutStart = () => this._closeMenusOfEndedLayout();
+      this._closeMenusAfterLoad = false;
+      this._onLayoutStart = () => {
+        // A savegame made on another layout changes the layout while it loads.
+        if (this._isLoadingSavegame()) {
+          this._closeMenusAfterLoad = true;
+        } else {
+          this._closeMenusOfEndedLayout();
+        }
+      };
+      this._onAfterLoad = () => {
+        // Still set only when the savegame has no UIForge data, because it was made before
+        // the game used UIForge. No menu was open then, so close them all.
+        if (this._closeMenusAfterLoad) {
+          this._closeMenusAfterLoad = false;
+          for (const name of this._focusStack.slice(this._directorGroupCount)) {
+            this._menusWithObjects.add([name, []]);
+          }
+          this._closeMenusOfEndedLayout();
+          this._ensureValidFocus();
+        }
+      };
       this.runtime.addEventListener("beforeanylayoutend", this._onLayoutEnd);
       this.runtime.addEventListener("beforeanylayoutstart", this._onLayoutStart);
+      this.runtime.addEventListener("afterload", this._onAfterLoad);
 
       // _tick drives polling/sync and _tick2 handles held-direction repeat.
       this._setTicking(true);
@@ -327,6 +348,7 @@ export default function (parentClass) {
       this._listenToRuntimePointers(false);
       this.runtime.removeEventListener("beforeanylayoutend", this._onLayoutEnd);
       this.runtime.removeEventListener("beforeanylayoutstart", this._onLayoutStart);
+      this.runtime.removeEventListener("afterload", this._onAfterLoad);
       for (const unsubscribe of this._hubUnsubscribers ?? []) {
         unsubscribe();
       }
@@ -362,6 +384,11 @@ export default function (parentClass) {
     }
 
     _loadFromJson(o) {
+      // The loaded menus replace the ones that were open.
+      this._closeMenusAfterLoad = false;
+      this._menusWithObjects.clear();
+      this._removedFocusUID = -1;
+
       // Save data can come from older versions, so every read has a fallback.
       this._focusGroups.clear();
       for (const [groupName, entries] of o.focusGroups ?? []) {
@@ -604,7 +631,24 @@ export default function (parentClass) {
       this._trigger("OnFocusChanged");
     }
 
+    // Until a savegame has finished loading ("afterload"), Construct throws from
+    // getInstanceByUid(). An error there aborts the load and leaves the game stuck, and
+    // Construct has no event for when loading starts, so ask it directly.
+    _isLoadingSavegame() {
+      try {
+        this.runtime.getInstanceByUid(0);
+        return false;
+      } catch (e) {
+        return true;
+      }
+    }
+
     _ensureValidFocus() {
+      // Loading creates and removes objects, which register and unregister here. The saved
+      // focus is restored afterwards.
+      if (this._isLoadingSavegame()) {
+        return;
+      }
       if (this._focusedUID >= 0 && this._isFocusableInteractive(this._focusedUID)) {
         return;
       }
