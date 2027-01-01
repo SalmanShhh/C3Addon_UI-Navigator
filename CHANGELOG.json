@@ -53,5 +53,10 @@
     "added": "",
     "changed": "",
     "fixed": "Loading a savegame made on another layout failed with an error and left the game stuck."
+  },
+  "1.4.0.0": {
+    "added": "New icon.\nScreenshots of the example layouts in the guide and the README.",
+    "changed": "UIForge is now called Menu Navigator. Only the name changed: projects that use UIForge keep working, and the object keeps the name it has in your project.\nThe example project is now examples/Menu Navigator Example.c3p.",
+    "fixed": "The addon's section in the Construct debugger did not work.\nThe Download button for the example project in the README led to a missing page."
   }
 }

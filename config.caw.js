@@ -8,7 +8,7 @@ import _version from "./version.js";
 export const addonType = ADDON_TYPE.PLUGIN;
 export const type = PLUGIN_TYPE.OBJECT;
 export const id = "salmanshh_uiforge";
-export const name = "UIForge";
+export const name = "Menu Navigator";
 export const version = _version;
 export const minConstructVersion = undefined;
 export const author = "SalmanShh";
@@ -155,7 +155,7 @@ export const properties = [
     id: "debugMode",
     options: { initialValue: false },
     name: "Debug mode",
-    desc: "Write what UIForge does to the browser console.",
+    desc: "Write what Menu Navigator does to the browser console.",
   },
   {
     type: PROPERTY_TYPE.CHECK,

@@ -1,10 +1,14 @@
-# UIForge Guide
+# Menu Navigator Guide
 
-UIForge lets players use your menus with a gamepad, keyboard, mouse or touch, without you writing separate events for each one. It remembers which object the player is on, moves to the next one when they press a direction, and chooses it when they press Enter, Space or gamepad A. You open a menu with one action, and get gamepad and keyboard support, pop-ups that keep focus inside, a back button, hotkeys and button hints that change with the player's device.
+Menu Navigator lets players use your menus with a gamepad, keyboard, mouse or touch, without you writing separate events for each one. It remembers which object the player is on, moves to the next one when they press a direction, and chooses it when they press Enter, Space or gamepad A. You open a menu with one action, and get gamepad and keyboard support, pop-ups that keep focus inside, a back button, hotkeys and button hints that change with the player's device.
 
-UIForge does not draw anything, and it does not show or hide layers. Your events do that, or UIDirector does it for you.
+Menu Navigator does not draw anything, and it does not show or hide layers. Your events do that, or UIDirector does it for you.
 
-**See it working:** open `Examples/UIForge Example.c3p`. Install UIForge, UIDirector, ButtonKit and Virtual Cursor first. Each layout has its own short event sheet, so you can copy the part you need.
+Menu Navigator was called UIForge before version 1.4. Your projects keep working. See [Coming from an Earlier Version](#24-coming-from-an-earlier-version).
+
+**See it working:** open `examples/Menu Navigator Example.c3p`. Install Menu Navigator, UIDirector, ButtonKit and Virtual Cursor first. Each layout has its own short event sheet, so you can copy the part you need.
+
+![Start layout with a list of 12 examples](examples/Menu%20Navigator%20Example%2001%20Start.png)
 
 ## Table of Contents
 
@@ -43,7 +47,7 @@ UIForge does not draw anything, and it does not show or hide layers. Your events
 - **Shortcuts with both a key and a gamepad button.** One named hotkey opens the map with M or Y, and can be limited to one menu.
 - **Hints that match the player's device.** Show "Press A" to a gamepad player and "Press Enter" to a keyboard player, and swap them the moment the player changes.
 - **Menus made of plain Sprites.** Cards, tiles and battle targets can be part of a menu without any button behavior.
-- **A complete UI with the sister addons.** UIDirector opens the screens, ButtonKit makes the buttons, Virtual Cursor adds a pointer for gamepads, and UIForge follows all three by itself.
+- **A complete UI with the sister addons.** UIDirector opens the screens, ButtonKit makes the buttons, Virtual Cursor adds a pointer for gamepads, and Menu Navigator follows all three by itself.
 
 ---
 
@@ -53,11 +57,11 @@ UIForge does not draw anything, and it does not show or hide layers. Your events
 
 Construct has Keyboard, Mouse, Touch and Gamepad objects, but none of them know about your menus. To support a gamepad by hand, you need a variable for the selected button, events for every direction, a rule for what is next to what, a repeat timer for held directions, a way to stop a pop-up's input reaching the menu below, and all of it again for the keyboard.
 
-UIForge does that work. This is a complete menu:
+Menu Navigator does that work. This is a complete menu:
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Open menu -> "Menu"
+  Action: MenuNavigator: Open menu -> "Menu"
 
 Event: PlayButton: On clicked
   Action: System: Go to layout -> "Level 1"
@@ -65,12 +69,12 @@ Event: PlayButton: On clicked
 
 ### Key design decisions
 
-- **UIForge only handles input.** It never shows, hides or moves your objects. You show a layer, then tell UIForge to open its menu.
-- **There is one UIForge for the whole project.** Hotkeys and settings you change stay when the layout changes, so set them once.
+- **Menu Navigator only handles input.** It never shows, hides or moves your objects. You show a layer, then tell Menu Navigator to open its menu.
+- **There is one Menu Navigator for the whole project.** Hotkeys and settings you change stay when the layout changes, so set them once.
 - **A menu is named after its layer.** Buttons on the layer `Pause` belong to the menu `"Pause"`. You can choose another name if you need to.
 - **Menus stack.** Opening a menu puts it on top of the one before. Only the top one gets input. Closing it returns to the one below.
 - **Only usable objects can be focused.** An object on an invisible or non-interactive layer is skipped, and so is a disabled ButtonKit button.
-- **UIForge ignores the time scale.** A pause menu works while the game is stopped at time scale 0.
+- **Menu Navigator ignores the time scale.** A pause menu works while the game is stopped at time scale 0.
 
 ### Key concepts at a glance
 
@@ -89,13 +93,15 @@ Event: PlayButton: On clicked
 
 ### Step 1: Install and add the objects
 
-Install the UIForge addon, then add these objects to your project:
+Install the Menu Navigator addon, then add these objects to your project:
 
-- **UIForge**
-- **Keyboard**, so UIForge can read keys
-- **Gamepad**, so UIForge can read gamepads
+- **Menu Navigator**
+- **Keyboard**, so Menu Navigator can read keys
+- **Gamepad**, so Menu Navigator can read gamepads
 
-UIForge finds them by itself. You don't need any Keyboard or Gamepad events.
+Menu Navigator finds them by itself. You don't need any Keyboard or Gamepad events.
+
+Object names have no spaces, so the event sheet and expressions show it as `MenuNavigator`. This guide writes it the same way in examples.
 
 ### Step 2: Make a menu layer
 
@@ -113,7 +119,7 @@ No ButtonKit? Any object works. See [Using Your Own Sprites](#11-using-your-own-
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Open menu -> "Menu"
+  Action: MenuNavigator: Open menu -> "Menu"
   // the same name as the layer the buttons are on
 ```
 
@@ -155,7 +161,7 @@ Preview the project and press the arrow keys, then Enter. Plug in a gamepad and 
 | Touch | Check | On | Notice when the player uses touch, for **Is using input** and **On input changed**. |
 | Follow UIDirector | Check | On | Open and close menus by itself when UIDirector opens and closes screens and pop-ups. Does nothing without UIDirector. |
 | Layers are menus | Check | On | Objects belong to the menu named after their layer, unless you give them another menu name. |
-| Debug mode | Check | Off | Write what UIForge does to the browser console. |
+| Debug mode | Check | Off | Write what Menu Navigator does to the browser console. |
 | Enabled | Check | On | Read input from the start. Change it later with **Set enabled**. |
 
 ---
@@ -176,12 +182,12 @@ Tab and Shift+Tab always go in order, whichever you choose. The order is top to 
 ### React when focus moves
 
 ```
-Event: UIForge: On focus moved
+Event: MenuNavigator: On focus moved
   Action: Audio: Play "tick"
   // only when the player moves, so it stays quiet when a menu opens
 
-Event: UIForge: On focus changed
-  Condition: ShopItem: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On focus changed
+  Condition: ShopItem: Pick by unique ID MenuNavigator.FocusedUID
   Action: InfoText: Set text -> ShopItem.description
   // every change, including when the menu opens
 ```
@@ -190,8 +196,8 @@ Event: UIForge: On focus changed
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Open menu -> "Menu"
-  Action: UIForge: Set focus -> ContinueButton
+  Action: MenuNavigator: Open menu -> "Menu"
+  Action: MenuNavigator: Set focus -> ContinueButton
   // after Open menu, because opening a menu focuses its first object
 ```
 
@@ -201,7 +207,7 @@ If the object has several instances, pick one first. **Clear focus** leaves noth
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set focus movement (advanced) -> 300, 80, 0.25, 2
+  Action: MenuNavigator: Set focus movement (advanced) -> 300, 80, 0.25, 2
   // start repeating after 300 ms, then every 80 ms; ignore small stick movements
 ```
 
@@ -227,6 +233,10 @@ The player chooses the focused object with Enter, Space or gamepad A.
 
 Use ButtonKit's **On clicked**. It covers every input:
 
+![Five buttons, with Load highlighted](examples/Menu%20Navigator%20Example%2002%20Buttons.png)
+
+The **Buttons** layout. Load has focus, and was just chosen with Enter.
+
 ```
 Event: BuyButton: On clicked
   Action: System: Subtract 10 from Coins
@@ -237,8 +247,8 @@ Event: BuyButton: On clicked
 Use **On chosen**, and pick the instance:
 
 ```
-Event: UIForge: On Card chosen
-  Condition: Card: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Card chosen
+  Condition: Card: Pick by unique ID MenuNavigator.FocusedUID
   Action: Card: Set animation -> "Flipped"
 ```
 
@@ -255,23 +265,27 @@ The gamepad's A button has no such rule. It works as soon as something is focuse
 **On chosen** can open or close a menu:
 
 ```
-Event: UIForge: On Command chosen
-  Condition: Command: Pick by unique ID UIForge.FocusedUID
-  Action: UIForge: Open menu -> "Targets"
+Event: MenuNavigator: On Command chosen
+  Condition: Command: Pick by unique ID MenuNavigator.FocusedUID
+  Action: MenuNavigator: Open menu -> "Targets"
 
-Event: UIForge: On Enemy chosen
-  Condition: Enemy: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Enemy chosen
+  Condition: Enemy: Pick by unique ID MenuNavigator.FocusedUID
   Action: Enemy: Subtract 10 from health
   // needs a press of its own, although the first event already moved focus to an enemy
 ```
 
-One press chooses one object. In **On chosen**, `UIForge.FocusedUID` is the chosen object, even after an action there has moved focus.
+One press chooses one object. In **On chosen**, `MenuNavigator.FocusedUID` is the chosen object, even after an action there has moved focus.
 
 ---
 
 ## 7. Menus and Pop-ups
 
 A **menu** is a group of objects. Its name is the name of the layer they are on.
+
+![Pop-up with Continue and Quit to start](examples/Menu%20Navigator%20Example%2004%20Pop-up%20menu.png)
+
+The **Pop-up menu** layout. Focus stays on the two buttons of the pop-up until it closes.
 
 ### Open and close
 
@@ -280,35 +294,35 @@ Show the layer first, then open its menu:
 ```
 Event: OptionsButton: On clicked
   Action: System: Set layer "Options" visible
-  Action: UIForge: Open menu -> "Options"
+  Action: MenuNavigator: Open menu -> "Options"
 
 Event: CloseButton: On clicked
   Action: System: Set layer "Options" invisible
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
   // focus returns to OptionsButton
 ```
 
 ### Block clicks to the menu below
 
-UIForge keeps the gamepad and keyboard inside the pop-up. The mouse and touch can still click through to the layer below, unless you make it non-interactive:
+Menu Navigator keeps the gamepad and keyboard inside the pop-up. The mouse and touch can still click through to the layer below, unless you make it non-interactive:
 
 ```
 Event: OptionsButton: On clicked
   Action: System: Set layer "Options" visible
   Action: System: Set layer "Menu" non-interactive
-  Action: UIForge: Open menu -> "Options"
+  Action: MenuNavigator: Open menu -> "Options"
 
 Event: CloseButton: On clicked
   Action: System: Set layer "Options" invisible
   Action: System: Set layer "Menu" interactive
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
   // "Menu" must be interactive before Close menu, or its button can't be focused
 ```
 
 ### Is a menu open?
 
 ```
-Event: UIForge: (inverted) No menu is open
+Event: MenuNavigator: (inverted) No menu is open
   Action: Player: Set 8Direction ignoring input
 
 Event: System: Else
@@ -329,10 +343,10 @@ Event: System: Else
 **On back pressed** runs when the player presses Escape or gamepad B. You decide what it does:
 
 ```
-Event: UIForge: On back pressed
-  Condition: UIForge: "Options" is the current menu
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "Options" is the current menu
   Action: System: Set layer "Options" invisible
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
 ```
 
 It also runs when no menu is open, so one button can both pause and continue.
@@ -342,23 +356,23 @@ It also runs when no menu is open, so one button can both pause and continue.
 Closing a menu makes the one below current at once. If each menu has its own **On back pressed** event, one press can close two of them. Put them in one event with **Else**:
 
 ```
-Event: UIForge: On back pressed
-  Condition: UIForge: "Options" is the current menu
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "Options" is the current menu
     Action: System: Set layer "Options" invisible
-    Action: UIForge: Close menu -> current menu
+    Action: MenuNavigator: Close menu -> current menu
   Condition: System: Else
-  Condition: UIForge: "Pause" is the current menu
+  Condition: MenuNavigator: "Pause" is the current menu
     Action: System: Set layer "Pause" invisible
     Action: System: Set time scale -> 1
-    Action: UIForge: Close menu -> current menu
+    Action: MenuNavigator: Close menu -> current menu
 ```
 
 ### Change the buttons
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set gamepad buttons -> Confirm: B, Back: A
-  Action: UIForge: Set back key -> Backspace
+  Action: MenuNavigator: Set gamepad buttons -> Confirm: B, Back: A
+  Action: MenuNavigator: Set back key -> Backspace
 ```
 
 In a browser, Escape also leaves full screen, and a game can't prevent that. If your web game runs in full screen, give the player another key for pausing.
@@ -368,10 +382,10 @@ In a browser, Escape also leaves full screen, and a game can't prevent that. If 
 UIDirector goes back by itself after **On back pressed**. Use **Cancel back** to do something else:
 
 ```
-Event: UIForge: On back pressed
-  Condition: UIForge: "Editor" is the current menu
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "Editor" is the current menu
   Condition: System: UnsavedChanges = 1
-  Action: UIForge: Cancel back
+  Action: MenuNavigator: Cancel back
   Action: UIDirector: Show popup "SaveFirst" for 0 seconds
 ```
 
@@ -381,12 +395,16 @@ Event: UIForge: On back pressed
 
 A **hotkey** is a named shortcut. Give it a key, a gamepad button or both, then react to its name:
 
+![A map opened with the M key, and a hint that names the key](examples/Menu%20Navigator%20Example%2005%20Hotkeys%20and%20hints.png)
+
+The **Hotkeys and hints** layout. M opens the map, and the hint names the right key or gamepad button.
+
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey key -> "map", M, menu ""
-  Action: UIForge: Set hotkey gamepad button -> "map", Y, menu ""
+  Action: MenuNavigator: Set hotkey key -> "map", M, menu ""
+  Action: MenuNavigator: Set hotkey gamepad button -> "map", Y, menu ""
 
-Event: UIForge: On hotkey "map" pressed
+Event: MenuNavigator: On hotkey "map" pressed
   Action: System: Toggle layer "Map" visible
 ```
 
@@ -396,17 +414,17 @@ Fill in **Only in menu** to make a hotkey work in one menu:
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey key -> "delete", Delete, menu "Saves"
-  Action: UIForge: Set hotkey gamepad button -> "delete", X, menu "Saves"
+  Action: MenuNavigator: Set hotkey key -> "delete", Delete, menu "Saves"
+  Action: MenuNavigator: Set hotkey gamepad button -> "delete", X, menu "Saves"
 ```
 
 ### Good to know
 
 - The menu belongs to the hotkey, not to the key. Use the same menu in both actions, because the last one counts.
-- Leave the name empty in **On hotkey pressed** to react to all of them, and read `UIForge.HotkeyID` to see which.
+- Leave the name empty in **On hotkey pressed** to react to all of them, and read `MenuNavigator.HotkeyID` to see which.
 - A hotkey does not replace the normal controls. A hotkey on A also chooses the focused object.
 - The D-pad is not in the button list. Use the Gamepad object's **On button pressed** for those.
-- Hotkeys do nothing while UIForge is turned off with **Set enabled**.
+- Hotkeys do nothing while Menu Navigator is turned off with **Set enabled**.
 
 ---
 
@@ -417,8 +435,8 @@ Event: System: On start of layout
 ButtonKit's Focused look appears and disappears by itself. For your own highlight, use **Is focus visible**. It is true while the player uses a gamepad or keys, and false after they use the mouse or touch:
 
 ```
-Event: UIForge: Focus is visible
-Condition: Card: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: Focus is visible
+Condition: Card: Pick by unique ID MenuNavigator.FocusedUID
   Action: Selector: Set visible
   Action: Selector: Set position to Card
 
@@ -431,11 +449,11 @@ Event: System: Else
 **On input changed** runs when the player picks up another device:
 
 ```
-Event: UIForge: On input changed
-  Condition: UIForge: Player is using Gamepad
+Event: MenuNavigator: On input changed
+  Condition: MenuNavigator: Player is using Gamepad
     Action: HintText: Set text -> "A: Choose   B: Back"
   Condition: System: Else
-  Condition: UIForge: Player is using Touch
+  Condition: MenuNavigator: Player is using Touch
     Action: HintText: Set text -> "Tap to choose"
   Condition: System: Else
     Action: HintText: Set text -> "Enter: Choose   Esc: Back"
@@ -452,10 +470,14 @@ Event: UIForge: On input changed
 
 Any object can be in a menu. Add it, then open the menu:
 
+![Four cards, with a yellow frame around the second one](examples/Menu%20Navigator%20Example%2003%20Your%20own%20sprites.png)
+
+The **Your own sprites** layout. The cards are plain Sprites, and the yellow frame follows the focus.
+
 ```
 Event: System: On start of layout
-  Action: UIForge: Add object to menu -> Card, menu ""
-  Action: UIForge: Open menu -> "Menu"
+  Action: MenuNavigator: Add object to menu -> Card, menu ""
+  Action: MenuNavigator: Open menu -> "Menu"
   // an empty menu name uses the layer the card is on
 ```
 
@@ -466,8 +488,8 @@ Add the objects before you open the menu. If the menu is already open, the first
 **On chosen** covers the gamepad and keyboard. Add an event for the mouse and touch, and send both to one function:
 
 ```
-Event: UIForge: On Card chosen
-  Condition: Card: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Card chosen
+  Condition: Card: Pick by unique ID MenuNavigator.FocusedUID
   Action: Functions: Call PlayCard (Card.UID)
 
 Event: Touch: On tapped Card
@@ -481,9 +503,9 @@ This keeps the mouse and gamepad on the same object, so switching between them f
 
 ```
 Event: Mouse: Cursor is over Card
-  Condition: UIForge: (inverted) Focus is visible
-  Condition: UIForge: (inverted) Card is focused
-  Action: UIForge: Set focus -> Card
+  Condition: MenuNavigator: (inverted) Focus is visible
+  Condition: MenuNavigator: (inverted) Card is focused
+  Action: MenuNavigator: Set focus -> Card
 ```
 
 ButtonKit buttons already do this.
@@ -495,7 +517,7 @@ New objects are not in a menu until you add them. Take an object out of its menu
 ```
 Event: Function UseItemCard (uid)
   Condition: ItemCard: Pick by unique ID uid
-  Action: UIForge: Remove object from menus -> ItemCard
+  Action: MenuNavigator: Remove object from menus -> ItemCard
   Action: ItemCard: Destroy
 ```
 
@@ -512,13 +534,13 @@ The four addons find each other when the project starts. There is nothing to con
 | **UIDirector** | Opens and closes screens, pop-ups and tooltips, with animations |
 | **ButtonKit** | Makes an object a button, with hover, pressed and focused looks |
 | **Virtual Cursor** | Adds a pointer the player moves with a stick or keys |
-| **UIForge** | Reads the player's input and keeps track of focus and menus |
+| **Menu Navigator** | Reads the player's input and keeps track of focus and menus |
 
 Each one works without the others. Add only what your game needs.
 
 ### Versions
 
-| Addon | Works by itself with UIForge from |
+| Addon | Works by itself with Menu Navigator from |
 |---|---|
 | UIDirector | 1.4.0.0 |
 | ButtonKit | 1.1.0.0 |
@@ -541,6 +563,10 @@ This guide uses the names in the newest versions. Some were different before:
 
 Every screen and pop-up UIDirector opens becomes a menu with the same name. You don't use **Open menu** or **Close menu** for them.
 
+![Options screen with Sound highlighted](examples/Menu%20Navigator%20Example%2006%20With%20UIDirector.png)
+
+The **With UIDirector** layout. The Options screen opened, and focus moved to its first button.
+
 ```
 Event: System: On start of layout
   Action: UIDirector: Set up layer "Main" as Screen
@@ -556,7 +582,7 @@ Event: QuitButton: On clicked
   // 0 = stay open until hidden
 ```
 
-| When | UIForge does this |
+| When | Menu Navigator does this |
 |---|---|
 | A screen or pop-up opens | Focuses its first object, when it is ready |
 | The player presses back | Closes the top pop-up. If there is none, goes back one screen. The first screen never closes. |
@@ -569,11 +595,11 @@ Event: QuitButton: On clicked
 - You can open your own menu on top of a UIDirector screen. Use **Cancel back** in **On back pressed** while it is open, or UIDirector goes back as well.
 
 ```
-Event: UIForge: On back pressed
-  Condition: UIForge: "ColorPicker" is the current menu
-  Action: UIForge: Cancel back
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "ColorPicker" is the current menu
+  Action: MenuNavigator: Cancel back
   Action: System: Set layer "ColorPicker" invisible
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
 ```
 
 ### With ButtonKit
@@ -582,14 +608,14 @@ ButtonKit buttons join the menu named after their layer when they are created. T
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Open menu -> "Menu"
+  Action: MenuNavigator: Open menu -> "Menu"
 
 Event: Button: On clicked
   Condition: Button: action = "play"
   Action: System: Go to layout -> "Level 1"
 ```
 
-| ButtonKit | With UIForge |
+| ButtonKit | With Menu Navigator |
 |---|---|
 | On clicked | Also runs for Enter, Space and gamepad A |
 | Focused look | Shows only while the player uses a gamepad or keys |
@@ -609,7 +635,11 @@ Event: System: On start of layout
 
 ### With Virtual Cursor
 
-While a cursor is enabled, it takes over pointing and clicking. UIForge keeps the rest:
+While a cursor is enabled, it takes over pointing and clicking. Menu Navigator keeps the rest:
+
+![A cursor on top of the Shield button](examples/Menu%20Navigator%20Example%2007%20With%20Virtual%20Cursor.png)
+
+The **With Virtual Cursor** layout. Tab jumped to the next button and took the cursor along.
 
 | Input | Cursor enabled | Cursor disabled |
 |---|---|---|
@@ -619,13 +649,13 @@ While a cursor is enabled, it takes over pointing and clicking. UIForge keeps th
 | Escape, gamepad B | Go back | Go back |
 | Hotkeys | Work | Work |
 
-Set the cursor's **Controls** property to one that also presses its button, such as **Arrow keys + Gamepad**. The default, **Arrow keys (move only)**, does not click, and UIForge leaves Enter and A to the cursor.
+Set the cursor's **Controls** property to one that also presses its button, such as **Arrow keys + Gamepad**. The default, **Arrow keys (move only)**, does not click, and Menu Navigator leaves Enter and A to the cursor.
 
 Turn the cursor on only where it helps:
 
 ```
-Event: UIForge: On menu changed
-  Condition: UIForge: "WorldMap" is the current menu
+Event: MenuNavigator: On menu changed
+  Condition: MenuNavigator: "WorldMap" is the current menu
     Action: Cursor: Set VirtualCursor enabled
     Action: Cursor: Set visible
   Condition: System: Else
@@ -659,8 +689,8 @@ Event: MapButton: On clicked
 Event: QuitButton: On clicked
   Action: UIDirector: Show popup "Quit" for 0 seconds
 
-Event: UIForge: On menu changed
-  Condition: UIForge: "Map" is the current menu
+Event: MenuNavigator: On menu changed
+  Condition: MenuNavigator: "Map" is the current menu
     Action: Cursor: Set VirtualCursor enabled
   Condition: System: Else
     Action: Cursor: Set VirtualCursor disabled
@@ -708,7 +738,7 @@ Back works everywhere here, with no event for it.
 | Set gamepad buttons | Choose which gamepad buttons confirm and go back. |
 | Set back key | Choose which keyboard key goes back. |
 | Cancel back | Use in **On back pressed** to stop UIDirector from going back. |
-| Set enabled | Turn all of UIForge's input on or off. |
+| Set enabled | Turn all of Menu Navigator's input on or off. |
 | Set focus movement (advanced) | Change the repeat speed, stick dead zone and how strictly focus moves in a straight line. |
 
 ---
@@ -722,7 +752,7 @@ Back works everywhere here, with no event for it.
 | Is current menu | True if this menu is open and has focus. |
 | No menu is open | True if no menu is open. Invert it to check if any menu is. |
 | Is using input | True if Mouse/Keyboard, Gamepad or Touch is what the player used last. |
-| Is enabled | True if UIForge is reading input. |
+| Is enabled | True if Menu Navigator is reading input. |
 
 ---
 
@@ -754,7 +784,7 @@ Back works everywhere here, with no event for it.
 
 ## 17. System Use Cases
 
-Small examples of one part of UIForge at a time.
+Small examples of one part of Menu Navigator at a time.
 
 ### Focus
 
@@ -766,9 +796,9 @@ Keeps track of the object the player is on.
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Open menu -> "Menu"
+  Action: MenuNavigator: Open menu -> "Menu"
   Condition: System: HasSave = 1
-    Action: UIForge: Set focus -> ContinueButton
+    Action: MenuNavigator: Set focus -> ContinueButton
 ```
 
 **Describe the focused object**
@@ -776,9 +806,9 @@ Event: System: On start of layout
 **Scenario:** A line at the bottom explains the setting the player is on.
 
 ```
-Event: UIForge: On focus changed
+Event: MenuNavigator: On focus changed
   Action: HelpText: Set text -> ""
-  Condition: SettingButton: Pick by unique ID UIForge.FocusedUID
+  Condition: SettingButton: Pick by unique ID MenuNavigator.FocusedUID
     Action: HelpText: Set text -> SettingButton.help
 ```
 
@@ -789,8 +819,8 @@ Clear the text first, because nothing may be focused.
 **Scenario:** The move sound is higher going up and lower going down.
 
 ```
-Event: UIForge: On focus moved
-  Condition: System: UIForge.Direction = "up"
+Event: MenuNavigator: On focus moved
+  Condition: System: MenuNavigator.Direction = "up"
     Action: Audio: Play "tickHigh"
   Condition: System: Else
     Action: Audio: Play "tickLow"
@@ -805,8 +835,8 @@ Decides which objects can be focused.
 **Scenario:** The music gets quieter while a menu is open.
 
 ```
-Event: UIForge: On menu changed
-  Condition: UIForge: No menu is open
+Event: MenuNavigator: On menu changed
+  Condition: MenuNavigator: No menu is open
     Action: Audio: Set master volume -> 0 dB
   Condition: System: Else
     Action: Audio: Set master volume -> -10 dB
@@ -818,9 +848,9 @@ Event: UIForge: On menu changed
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Add object to menu -> LeftButton, menu "Both"
-  Action: UIForge: Add object to menu -> RightButton, menu "Both"
-  Action: UIForge: Open menu -> "Both"
+  Action: MenuNavigator: Add object to menu -> LeftButton, menu "Both"
+  Action: MenuNavigator: Add object to menu -> RightButton, menu "Both"
+  Action: MenuNavigator: Open menu -> "Both"
 ```
 
 You can also put both layers inside one parent layer, and open a menu with the parent's name. ButtonKit buttons then need no **Add object to menu**.
@@ -835,9 +865,9 @@ Reads the player's devices.
 
 ```
 Event: Keyboard: On W pressed
-  Action: UIForge: Simulate control -> Up
+  Action: MenuNavigator: Simulate control -> Up
 Event: Keyboard: On S pressed
-  Action: UIForge: Simulate control -> Down
+  Action: MenuNavigator: Simulate control -> Down
 ```
 
 One press is one move. Holding the key does not repeat.
@@ -848,14 +878,14 @@ One press is one move. Holding the key does not repeat.
 
 ```
 Event: FadeOut: On finished
-  Action: UIForge: Set enabled -> No
+  Action: MenuNavigator: Set enabled -> No
   Action: System: Wait 0.5 seconds
-  Action: UIForge: Set enabled -> Yes
+  Action: MenuNavigator: Set enabled -> Yes
 ```
 
 This also stops back and hotkeys. A button the player still holds when you turn it back on counts as a new press.
 
-It turns off UIForge only. ButtonKit buttons can still be clicked with the mouse or touch, so make their layer non-interactive too.
+It turns off Menu Navigator only. ButtonKit buttons can still be clicked with the mouse or touch, so make their layer non-interactive too.
 
 ### Hotkeys
 
@@ -867,11 +897,11 @@ Named shortcuts.
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey key -> "sword", 1, menu ""
-  Action: UIForge: Set hotkey key -> "bow", 2, menu ""
+  Action: MenuNavigator: Set hotkey key -> "sword", 1, menu ""
+  Action: MenuNavigator: Set hotkey key -> "bow", 2, menu ""
 
-Event: UIForge: On hotkey "" pressed
-  Action: Player: Set tool -> UIForge.HotkeyID
+Event: MenuNavigator: On hotkey "" pressed
+  Action: Player: Set tool -> MenuNavigator.HotkeyID
 ```
 
 **Let the player change a key**
@@ -883,7 +913,7 @@ Event: Keyboard: On any key pressed
   Condition: System: WaitingForKey = 1
   Action: System: Set WaitingForKey -> 0
   Action: System: Set MapKey -> Keyboard.LastKeyCode
-  Script: runtime.objects.UIForge.getFirstInstance().SetHotkeyKey("map", runtime.globalVars.MapKey, "");
+  Script: runtime.objects.MenuNavigator.getFirstInstance().SetHotkeyKey("map", runtime.globalVars.MapKey, "");
 ```
 
 **Set hotkey key** picks a fixed key, so a key the player chooses needs this one line of script.
@@ -898,9 +928,13 @@ Each example stands alone. They use ButtonKit buttons unless they say otherwise.
 
 **Scenario:** The simplest possible menu, with Play and Quit.
 
+![Title window of Coin rush with Play highlighted](examples/Menu%20Navigator%20Example%2013%20Simple%20game%20title.png)
+
+The **Simple game** layout starts with a title menu.
+
 ```
 Event: System: On start of layout
-  Action: UIForge: Open menu -> "Menu"
+  Action: MenuNavigator: Open menu -> "Menu"
 
 Event: PlayButton: On clicked
   Action: System: Go to layout -> "Level 1"
@@ -913,6 +947,10 @@ Event: QuitButton: On clicked
 
 **Scenario:** Escape or gamepad B pauses the game, and pressing it again continues.
 
+![Paused window with Continue, Restart and Quit to start](examples/Menu%20Navigator%20Example%2008%20Pause%20screen.png)
+
+The **Pause screen** layout.
+
 ```
 Layout
   Pause         <- ContinueButton, QuitButton (starts invisible)
@@ -924,15 +962,15 @@ Event: System: On start of layout
   Action: System: Set time scale -> 1
   Action: System: Set layer "Pause" invisible
 
-Event: UIForge: On back pressed
-  Condition: UIForge: No menu is open
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: No menu is open
     Action: System: Set time scale -> 0
     Action: System: Set layer "Pause" visible
-    Action: UIForge: Open menu -> "Pause"
+    Action: MenuNavigator: Open menu -> "Pause"
   Condition: System: Else
     Action: System: Set time scale -> 1
     Action: System: Set layer "Pause" invisible
-    Action: UIForge: Close menu -> current menu
+    Action: MenuNavigator: Close menu -> current menu
 ```
 
 The time scale and layer visibility stay as they were when a layout restarts, so the first event puts them back. To pause with gamepad Start, make it a hotkey and run the same events.
@@ -945,15 +983,15 @@ The time scale and layer visibility stay as they were when a layout restarts, so
 Event: OptionsButton: On clicked
   Action: System: Set layer "Options" visible
   Action: System: Set layer "Pause" non-interactive
-  Action: UIForge: Open menu -> "Options"
+  Action: MenuNavigator: Open menu -> "Options"
 
-Event: UIForge: On back pressed
-  Condition: UIForge: "Options" is the current menu
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "Options" is the current menu
     Action: System: Set layer "Options" invisible
     Action: System: Set layer "Pause" interactive
-    Action: UIForge: Close menu -> current menu
+    Action: MenuNavigator: Close menu -> current menu
   Condition: System: Else
-  Condition: UIForge: "Pause" is the current menu
+  Condition: MenuNavigator: "Pause" is the current menu
     Action: Functions: Call ContinueGame
 ```
 
@@ -963,20 +1001,24 @@ Keep both in one event with **Else**. In two separate events, one press would cl
 
 **Scenario:** Up and Down move between settings, and Left and Right change the one the player is on.
 
+![Volume and sound buttons, with Volume up highlighted](examples/Menu%20Navigator%20Example%2009%20Settings.png)
+
+The **Settings** layout does the same with a button for each change.
+
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey key -> "less", Left arrow, menu "Settings"
-  Action: UIForge: Set hotkey key -> "more", Right arrow, menu "Settings"
-  Action: UIForge: Set hotkey gamepad button -> "less", Left shoulder button, menu "Settings"
-  Action: UIForge: Set hotkey gamepad button -> "more", Right shoulder button, menu "Settings"
-  Action: UIForge: Open menu -> "Settings"
+  Action: MenuNavigator: Set hotkey key -> "less", Left arrow, menu "Settings"
+  Action: MenuNavigator: Set hotkey key -> "more", Right arrow, menu "Settings"
+  Action: MenuNavigator: Set hotkey gamepad button -> "less", Left shoulder button, menu "Settings"
+  Action: MenuNavigator: Set hotkey gamepad button -> "more", Right shoulder button, menu "Settings"
+  Action: MenuNavigator: Open menu -> "Settings"
 
-Event: UIForge: On hotkey "less" pressed
-  Condition: UIForge: VolumeRow is focused
+Event: MenuNavigator: On hotkey "less" pressed
+  Condition: MenuNavigator: VolumeRow is focused
   Action: System: Set Volume -> max(0, Volume - 10)
 
-Event: UIForge: On hotkey "more" pressed
-  Condition: UIForge: VolumeRow is focused
+Event: MenuNavigator: On hotkey "more" pressed
+  Condition: MenuNavigator: VolumeRow is focused
   Action: System: Set Volume -> min(100, Volume + 10)
 ```
 
@@ -986,12 +1028,16 @@ Turn the **Wrap around** property off, and line the rows up below each other. Wi
 
 **Scenario:** The player can only move to levels they have unlocked.
 
+![Eight levels, with the first two open](examples/Menu%20Navigator%20Example%2010%20Level%20select.png)
+
+The **Level select** layout. Finishing level 1 opened level 2, and the dark levels are skipped.
+
 ```
 Event: System: On start of layout
   Action: LevelButton: Set enabled -> No
   Condition: LevelButton: number <= UnlockedLevels
     Action: LevelButton: Set enabled -> Yes
-  Action: UIForge: Open menu -> "Levels"
+  Action: MenuNavigator: Open menu -> "Levels"
 
 Event: LevelButton: On clicked
   Action: System: Go to layout by name -> "Level " & LevelButton.number
@@ -1003,9 +1049,13 @@ A disabled ButtonKit button is skipped when focus moves, and shows its Disabled 
 
 **Scenario:** The panel shows the item the player is on, and buying checks the price.
 
+![Four items for sale, and a text that says the Shield was bought](examples/Menu%20Navigator%20Example%2011%20Shop.png)
+
+The **Shop** layout.
+
 ```
-Event: UIForge: On focus changed
-  Condition: ShopItem: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On focus changed
+  Condition: ShopItem: Pick by unique ID MenuNavigator.FocusedUID
   Action: NameText: Set text -> ShopItem.itemName
   Action: PriceText: Set text -> ShopItem.price & " coins"
 
@@ -1025,20 +1075,20 @@ On touch there is no hover, so the panel shows the item the player last moved to
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Add object to menu -> Slot, menu "Inventory"
+  Action: MenuNavigator: Add object to menu -> Slot, menu "Inventory"
   // before opening, so the top left slot gets focus
 
-Event: UIForge: On hotkey "inventory" pressed
-  Condition: UIForge: No menu is open
+Event: MenuNavigator: On hotkey "inventory" pressed
+  Condition: MenuNavigator: No menu is open
   Action: System: Set layer "Inventory" visible
-  Action: UIForge: Open menu -> "Inventory"
+  Action: MenuNavigator: Open menu -> "Inventory"
 
-Event: UIForge: On focus changed
-  Condition: Slot: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On focus changed
+  Condition: Slot: Pick by unique ID MenuNavigator.FocusedUID
   Action: Frame: Set position to Slot
 
-Event: UIForge: On Slot chosen
-  Condition: Slot: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Slot chosen
+  Condition: Slot: Pick by unique ID MenuNavigator.FocusedUID
   Action: Functions: Call UseItem (Slot.item)
 ```
 
@@ -1047,10 +1097,10 @@ Event: UIForge: On Slot chosen
 **Scenario:** The focused item disappears, and focus must not stay on something that is gone.
 
 ```
-Event: UIForge: On hotkey "sell" pressed
-  Condition: ItemCard: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On hotkey "sell" pressed
+  Condition: ItemCard: Pick by unique ID MenuNavigator.FocusedUID
   Action: System: Add ItemCard.price to Coins
-  Action: UIForge: Remove object from menus -> ItemCard
+  Action: MenuNavigator: Remove object from menus -> ItemCard
   Action: ItemCard: Destroy
 ```
 
@@ -1060,22 +1110,26 @@ Event: UIForge: On hotkey "sell" pressed
 
 **Scenario:** A conversation creates two to four answers while the game runs.
 
+![A reply above three answers](examples/Menu%20Navigator%20Example%2012%20Conversation.png)
+
+The **Conversation** layout.
+
 ```
 Event: Function ShowChoices
   Condition: System: Repeat AnswerCount times
     Action: System: Create object Choice on layer "Talk" at (200, 300 + loopindex * 60)
     Action: Choice: Set answer -> loopindex
-    Action: UIForge: Add object to menu -> Choice, menu "Talk"
-  Action: UIForge: Open menu -> "Talk"
+    Action: MenuNavigator: Add object to menu -> Choice, menu "Talk"
+  Action: MenuNavigator: Open menu -> "Talk"
 
-Event: UIForge: On Choice chosen
-  Condition: Choice: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Choice chosen
+  Condition: Choice: Pick by unique ID MenuNavigator.FocusedUID
   Action: System: Set Picked -> Choice.answer
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
   Action: Functions: Call Reply (Picked)
 
 Event: Function Reply
-  Action: UIForge: Remove object from menus -> Choice
+  Action: MenuNavigator: Remove object from menus -> Choice
   Action: Choice: Destroy
 ```
 
@@ -1089,14 +1143,14 @@ Event: Function Reply
 Event: DeleteButton: On clicked
   Action: System: Set layer "Confirm" visible
   Action: System: Set layer "Saves" non-interactive
-  Action: UIForge: Open menu -> "Confirm"
-  Action: UIForge: Set focus -> NoButton
+  Action: MenuNavigator: Open menu -> "Confirm"
+  Action: MenuNavigator: Set focus -> NoButton
   // pressing A twice by accident now does nothing bad
 
 Event: NoButton: On clicked
   Action: System: Set layer "Confirm" invisible
   Action: System: Set layer "Saves" interactive
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
 ```
 
 ### 11. Save slots with a delete button
@@ -1105,15 +1159,15 @@ Event: NoButton: On clicked
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey key -> "deleteSlot", Delete, menu "Saves"
-  Action: UIForge: Set hotkey gamepad button -> "deleteSlot", X, menu "Saves"
-  Action: UIForge: Open menu -> "Saves"
+  Action: MenuNavigator: Set hotkey key -> "deleteSlot", Delete, menu "Saves"
+  Action: MenuNavigator: Set hotkey gamepad button -> "deleteSlot", X, menu "Saves"
+  Action: MenuNavigator: Open menu -> "Saves"
 
 Event: SlotButton: On clicked
   Action: System: Load game from slot SlotButton.slot
 
-Event: UIForge: On hotkey "deleteSlot" pressed
-  Condition: SlotButton: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On hotkey "deleteSlot" pressed
+  Condition: SlotButton: Pick by unique ID MenuNavigator.FocusedUID
   Action: System: Set SlotToDelete -> SlotButton.slot
   Action: Functions: Call AskToDelete
 ```
@@ -1126,12 +1180,12 @@ While the confirm box is open, `"Saves"` is not the current menu, so the hotkey 
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey gamepad button -> "nextTab", Right shoulder button, menu ""
-  Action: UIForge: Set hotkey key -> "nextTab", E, menu ""
+  Action: MenuNavigator: Set hotkey gamepad button -> "nextTab", Right shoulder button, menu ""
+  Action: MenuNavigator: Set hotkey key -> "nextTab", E, menu ""
   Action: Functions: Call ShowTab (0)
 
-Event: UIForge: On hotkey "nextTab" pressed
-  Action: UIForge: Close menu -> current menu
+Event: MenuNavigator: On hotkey "nextTab" pressed
+  Action: MenuNavigator: Close menu -> current menu
   Action: Functions: Call ShowTab ((Tab + 1) % 3)
 
 Event: Function ShowTab (index)
@@ -1139,7 +1193,7 @@ Event: Function ShowTab (index)
   Action: System: Set layer "Items" visible if Tab = 0, else invisible
   Action: System: Set layer "Skills" visible if Tab = 1, else invisible
   Action: System: Set layer "Quests" visible if Tab = 2, else invisible
-  Action: UIForge: Open menu -> tokenat("Items,Skills,Quests", Tab, ",")
+  Action: MenuNavigator: Open menu -> tokenat("Items,Skills,Quests", Tab, ",")
 ```
 
 Close the old tab before opening the next one. Otherwise the menus pile up, and the last **Close menu** goes to an old tab.
@@ -1148,13 +1202,17 @@ Close the old tab before opening the next one. Otherwise the menus pile up, and 
 
 **Scenario:** The player is still pressing buttons when they lose, and must not restart by accident.
 
+![Game over window with its first button highlighted](examples/Menu%20Navigator%20Example%2014%20Simple%20game%20over.png)
+
+The **Simple game** layout opens this menu when the time is up.
+
 ```
 Event: Player: On destroyed
   Action: System: Set layer "GameOver" visible
   Action: System: Set layer "GameOver" non-interactive
   Action: System: Wait 0.7 seconds
   Action: System: Set layer "GameOver" interactive
-  Action: UIForge: Open menu -> "GameOver"
+  Action: MenuNavigator: Open menu -> "GameOver"
   // until the menu opens, there is nothing to choose
 
 Event: RestartButton: On clicked
@@ -1170,20 +1228,20 @@ If you also set the time scale to 0, turn off **Use time scale** in the Wait act
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Add object to menu -> Enemy, menu "Targets"
-  Action: UIForge: Open menu -> "Commands"
+  Action: MenuNavigator: Add object to menu -> Enemy, menu "Targets"
+  Action: MenuNavigator: Open menu -> "Commands"
 
 Event: AttackButton: On clicked
-  Action: UIForge: Open menu -> "Targets"
+  Action: MenuNavigator: Open menu -> "Targets"
 
-Event: UIForge: On Enemy chosen
-  Condition: Enemy: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Enemy chosen
+  Condition: Enemy: Pick by unique ID MenuNavigator.FocusedUID
   Action: Enemy: Subtract Player.attack from health
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
 
-Event: UIForge: On back pressed
-  Condition: UIForge: "Targets" is the current menu
-  Action: UIForge: Close menu -> current menu
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "Targets" is the current menu
+  Action: MenuNavigator: Close menu -> current menu
 ```
 
 `AttackButton` is a ButtonKit button and `Enemy` is a Sprite. The press that chooses Attack does not also choose an enemy.
@@ -1193,15 +1251,15 @@ Event: UIForge: On back pressed
 **Scenario:** Left and Right go through the hand, and the focused card lifts up.
 
 ```
-Event: UIForge: On focus changed
+Event: MenuNavigator: On focus changed
   Action: Card: Set Y -> 600
 
-Event: UIForge: On focus changed
-  Condition: Card: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On focus changed
+  Condition: Card: Pick by unique ID MenuNavigator.FocusedUID
   Action: Card: Set Y -> 560
 
-Event: UIForge: On Card chosen
-  Condition: Card: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Card chosen
+  Condition: Card: Pick by unique ID MenuNavigator.FocusedUID
   Action: Functions: Call PlayCard (Card.UID)
 ```
 
@@ -1213,16 +1271,16 @@ Keep **Move focus to** on Nearest object for a hand like this. In order sorts by
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Add object to menu -> Letter, menu "Keyboard"
-  Action: UIForge: Set hotkey gamepad button -> "erase", X, menu "Keyboard"
-  Action: UIForge: Open menu -> "Keyboard"
+  Action: MenuNavigator: Add object to menu -> Letter, menu "Keyboard"
+  Action: MenuNavigator: Set hotkey gamepad button -> "erase", X, menu "Keyboard"
+  Action: MenuNavigator: Open menu -> "Keyboard"
 
-Event: UIForge: On Letter chosen
-  Condition: Letter: Pick by unique ID UIForge.FocusedUID
+Event: MenuNavigator: On Letter chosen
+  Condition: Letter: Pick by unique ID MenuNavigator.FocusedUID
   Condition: System: len(PlayerName) < 8
   Action: System: Set PlayerName -> PlayerName & Letter.char
 
-Event: UIForge: On hotkey "erase" pressed
+Event: MenuNavigator: On hotkey "erase" pressed
   Action: System: Set PlayerName -> left(PlayerName, len(PlayerName) - 1)
 ```
 
@@ -1232,9 +1290,9 @@ Event: UIForge: On hotkey "erase" pressed
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set focus movement (advanced) -> 400, 120, 0.15, 0.8
+  Action: MenuNavigator: Set focus movement (advanced) -> 400, 120, 0.15, 0.8
   // a lower last number reaches diagonal skills more easily
-  Action: UIForge: Open menu -> "Skills"
+  Action: MenuNavigator: Open menu -> "Skills"
 
 Event: Skill: On clicked
   Condition: System: SkillPoints > 0
@@ -1250,18 +1308,18 @@ If one connection still goes to the wrong skill, fix it with ButtonKit's **Set n
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Set hotkey key -> "map", M, menu ""
-  Action: UIForge: Set hotkey gamepad button -> "map", Y, menu ""
+  Action: MenuNavigator: Set hotkey key -> "map", M, menu ""
+  Action: MenuNavigator: Set hotkey gamepad button -> "map", Y, menu ""
 
-Event: UIForge: On hotkey "map" pressed
-  Condition: UIForge: No menu is open
+Event: MenuNavigator: On hotkey "map" pressed
+  Condition: MenuNavigator: No menu is open
     Action: System: Set layer "Map" visible
-    Action: UIForge: Open menu -> "Map"
+    Action: MenuNavigator: Open menu -> "Map"
     Action: Player: Set Platform ignoring input
   Condition: System: Else
-  Condition: UIForge: "Map" is the current menu
+  Condition: MenuNavigator: "Map" is the current menu
     Action: System: Set layer "Map" invisible
-    Action: UIForge: Close menu -> current menu
+    Action: MenuNavigator: Close menu -> current menu
     Action: Player: Set Platform not ignoring input
 ```
 
@@ -1272,21 +1330,21 @@ Because of **No menu is open**, the map can't open on top of the pause screen.
 **Scenario:** The player walks up to a table, presses a button, and crafts from a list.
 
 ```
-Event: UIForge: On hotkey "use" pressed
-  Condition: UIForge: No menu is open
+Event: MenuNavigator: On hotkey "use" pressed
+  Condition: MenuNavigator: No menu is open
   Condition: Player: Is overlapping CraftingTable
   Action: System: Set layer "Crafting" visible
-  Action: UIForge: Open menu -> "Crafting"
+  Action: MenuNavigator: Open menu -> "Crafting"
 
 Event: Recipe: On clicked
   Condition: System: Wood >= Recipe.wood
   Action: System: Subtract Recipe.wood from Wood
   Action: Functions: Call GiveItem (Recipe.item)
 
-Event: UIForge: On back pressed
-  Condition: UIForge: "Crafting" is the current menu
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: "Crafting" is the current menu
   Action: System: Set layer "Crafting" invisible
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
 ```
 
 ### 20. Any player can use the menu
@@ -1295,19 +1353,19 @@ Event: UIForge: On back pressed
 
 ```
 Event: Gamepad: On gamepad 1 button D-pad up pressed
-  Action: UIForge: Simulate control -> Up
+  Action: MenuNavigator: Simulate control -> Up
 
 Event: Gamepad: On gamepad 1 button D-pad down pressed
-  Action: UIForge: Simulate control -> Down
+  Action: MenuNavigator: Simulate control -> Down
 
 Event: Gamepad: On gamepad 1 button A pressed
-  Action: UIForge: Simulate control -> Confirm
+  Action: MenuNavigator: Simulate control -> Confirm
 
 Event: Gamepad: On gamepad 1 button B pressed
-  Action: UIForge: Simulate control -> Back
+  Action: MenuNavigator: Simulate control -> Back
 ```
 
-UIForge reads the first gamepad, which is number 0. **Simulate control** does not change what **Is using input** says.
+Menu Navigator reads the first gamepad, which is number 0. **Simulate control** does not change what **Is using input** says.
 
 ### 21. Swap A and B
 
@@ -1321,9 +1379,9 @@ Event: SwapButton: On clicked
 
 Event: Function ApplyButtons
   Condition: System: Swapped = 1
-    Action: UIForge: Set gamepad buttons -> Confirm: B, Back: A
+    Action: MenuNavigator: Set gamepad buttons -> Confirm: B, Back: A
   Condition: System: Else
-    Action: UIForge: Set gamepad buttons -> Confirm: A, Back: B
+    Action: MenuNavigator: Set gamepad buttons -> Confirm: A, Back: B
 ```
 
 Call `ApplyButtons` when the game starts, after reading Local storage. Remember to change your button hints too.
@@ -1336,11 +1394,11 @@ Call `ApplyButtons` when the game starts, after reading Local storage. Remember 
 Event: System: On start of layout
   Action: Functions: Call UpdateHints
 
-Event: UIForge: On input changed
+Event: MenuNavigator: On input changed
   Action: Functions: Call UpdateHints
 
 Event: Function UpdateHints
-  Action: HintIcon: Set animation -> UIForge.InputMode
+  Action: HintIcon: Set animation -> MenuNavigator.InputMode
   // three animations: mouse_keyboard, gamepad and touch
 ```
 
@@ -1350,14 +1408,14 @@ Event: Function UpdateHints
 
 ```
 Event: System: On start of layout
-  Action: UIForge: Add object to menu -> Tile, menu "Board"
-  Action: UIForge: Open menu -> "Board"
+  Action: MenuNavigator: Add object to menu -> Tile, menu "Board"
+  Action: MenuNavigator: Open menu -> "Board"
 
-Event: UIForge: On Tile chosen
+Event: MenuNavigator: On Tile chosen
   Condition: System: FirstTile = -1
-    Action: System: Set FirstTile -> UIForge.FocusedUID
+    Action: System: Set FirstTile -> MenuNavigator.FocusedUID
   Condition: System: Else
-    Action: Functions: Call SwapTiles (FirstTile, UIForge.FocusedUID)
+    Action: Functions: Call SwapTiles (FirstTile, MenuNavigator.FocusedUID)
     Action: System: Set FirstTile -> -1
 ```
 
@@ -1369,15 +1427,15 @@ Focus is useful for more than menus. Anything the player selects from a group ca
 
 ```
 Event: Function StartCutscene
-  Action: UIForge: Close menu -> all menus
-  Action: UIForge: Set hotkey key -> "skip", Enter, menu ""
-  Action: UIForge: Set hotkey gamepad button -> "skip", A, menu ""
+  Action: MenuNavigator: Close menu -> all menus
+  Action: MenuNavigator: Set hotkey key -> "skip", Enter, menu ""
+  Action: MenuNavigator: Set hotkey gamepad button -> "skip", A, menu ""
 
-Event: UIForge: On hotkey "skip" pressed
+Event: MenuNavigator: On hotkey "skip" pressed
   Action: Functions: Call EndCutscene
 
 Event: Function EndCutscene
-  Action: UIForge: Remove hotkey -> "skip"
+  Action: MenuNavigator: Remove hotkey -> "skip"
   Action: System: Go to layout -> "Level 1"
 ```
 
@@ -1389,13 +1447,13 @@ With no menu open, there is nothing to choose. Don't use **Set enabled** here, b
 
 ```
 Event: Touch: On touched UpArrow
-  Action: UIForge: Simulate control -> Up
+  Action: MenuNavigator: Simulate control -> Up
 
 Event: Touch: On touched DownArrow
-  Action: UIForge: Simulate control -> Down
+  Action: MenuNavigator: Simulate control -> Down
 
 Event: Touch: On touched OkArrow
-  Action: UIForge: Simulate control -> Confirm
+  Action: MenuNavigator: Simulate control -> Confirm
 ```
 
 Keep the arrows on a layer that is not a menu, so they can't be focused themselves.
@@ -1410,9 +1468,9 @@ Event: System: On start of layout
   Action: UIDirector: Set up layer "Pause" as Popup
   Action: UIDirector: Set game time scale to 0 while "Pause" is open
 
-Event: UIForge: On back pressed
-  Condition: UIForge: No menu is open
-  Action: UIForge: Cancel back
+Event: MenuNavigator: On back pressed
+  Condition: MenuNavigator: No menu is open
+  Action: MenuNavigator: Cancel back
   Action: UIDirector: Show popup "Pause" for 0 seconds
 
 Event: ContinueButton: On clicked
@@ -1425,7 +1483,7 @@ Back closes the pause pop-up by itself. **Cancel back** is needed when it opens,
 
 **Platformer.** Open no menu while the player runs and jumps, so the arrow keys and A belong to the game. Use **On back pressed** for the pause screen, and a level map with **Nearest object** so the player can walk from world to world with the stick.
 
-**Top-down action.** A quick weapon menu opens with a hotkey, slows time and closes when the player chooses. UIForge ignores the time scale, so the menu stays fast while the world is slow.
+**Top-down action.** A quick weapon menu opens with a hotkey, slows time and closes when the player chooses. Menu Navigator ignores the time scale, so the menu stays fast while the world is slow.
 
 **Turn-based RPG.** Commands, spells, items and targets are menus on top of each other. Back goes one step at a time, and each menu remembers where the player was while it stays open.
 
@@ -1479,7 +1537,7 @@ Back closes the pause pop-up by itself. **Cancel back** is needed when it opens,
 
 ## 19. C3 Debugger
 
-Choose **Debug layout** in the preview menu, next to the Preview button, and click **UIForge** in the list of objects.
+Choose **Debug layout** in the preview menu, next to the Preview button, and click **MenuNavigator** in the list of objects.
 
 | Field | What it means |
 |---|---|
@@ -1487,16 +1545,16 @@ Choose **Debug layout** in the preview menu, next to the Preview button, and cli
 | focusedUID | UID of the focused object, or -1 |
 | activeGroup | Name of the current menu, or empty |
 | groupDepth | How many menus are open |
-| enabled | Whether UIForge reads input |
+| enabled | Whether Menu Navigator reads input |
 | followingUIDirector | Whether the **Follow UIDirector** property is on |
 | navVisible | Whether the focus highlight should show |
 
 To see things as they happen, turn on the **Debug mode** property and open the browser console with F12:
 
 ```
-[UIForge] group push: Menu -> Pause
-[UIForge] focus changed: prev=3 next=12
-[UIForge] input mode: mouse_keyboard -> gamepad
+[Menu Navigator] group push: Menu -> Pause
+[Menu Navigator] focus changed: prev=3 next=12
+[Menu Navigator] input mode: mouse_keyboard -> gamepad
 ```
 
 Turn it off before you publish the game.
@@ -1505,13 +1563,13 @@ Turn it off before you publish the game.
 
 ## 20. Scripting
 
-### Get UIForge
+### Get Menu Navigator
 
 ```js
-const ui = runtime.objects.UIForge.getFirstInstance();
+const ui = runtime.objects.MenuNavigator.getFirstInstance();
 ```
 
-`UIForge` is the object's name in your project. If you rename the object, use the new name.
+`MenuNavigator` is the object's name in your project. If you rename the object, use the new name.
 
 ### Call actions
 
@@ -1585,10 +1643,10 @@ ui.IsEnabled();
 
 ### React to triggers
 
-UIForge does not send its triggers to scripts, so `addEventListener` does not work on it. Use the trigger in an event sheet and call your function from there:
+Menu Navigator does not send its triggers to scripts, so `addEventListener` does not work on it. Use the trigger in an event sheet and call your function from there:
 
 ```
-Event: UIForge: On hotkey "map" pressed
+Event: MenuNavigator: On hotkey "map" pressed
   Script: toggleMap(runtime);
 ```
 
@@ -1620,7 +1678,7 @@ runOnStartup((runtime) => {
 class PauseMenu {
   constructor(runtime) {
     this.runtime = runtime;
-    this.ui = runtime.objects.UIForge.getFirstInstance();
+    this.ui = runtime.objects.MenuNavigator.getFirstInstance();
     this.ui.SetHotkeyKey("pause", "KeyP", "");
     this.ui.SetHotkeyButton("pause", 9, "");       // Start
   }
@@ -1647,7 +1705,7 @@ class PauseMenu {
 ```
 
 ```
-Event: UIForge: On hotkey "pause" pressed
+Event: MenuNavigator: On hotkey "pause" pressed
   Script: globalThis.pause.toggle();
 ```
 
@@ -1655,7 +1713,7 @@ Event: UIForge: On hotkey "pause" pressed
 
 ## 21. Saving and Loading
 
-UIForge is part of Construct's own savegames. There is nothing to add.
+Menu Navigator is part of Construct's own savegames. There is nothing to add.
 
 | Saved | Not saved |
 |---|---|
@@ -1663,7 +1721,7 @@ UIForge is part of Construct's own savegames. There is nothing to add.
 | The objects in each menu | Set back key |
 | The focused object | Set focus movement |
 | Hotkeys | |
-| Whether UIForge is enabled | |
+| Whether Menu Navigator is enabled | |
 | What the player used last | |
 
 Settings that are not saved keep the value they have when the game is loaded. If the player can change them, keep them in Local storage and apply them when the game starts:
@@ -1681,10 +1739,10 @@ A game saved while the pause screen is open loads with its menu open. If the pla
 
 ```
 Event: System: On load complete
-  Condition: UIForge: "Pause" is the current menu
+  Condition: MenuNavigator: "Pause" is the current menu
   Action: System: Set layer "Pause" invisible
   Action: System: Set time scale -> 1
-  Action: UIForge: Close menu -> current menu
+  Action: MenuNavigator: Close menu -> current menu
 ```
 
 ---
@@ -1721,7 +1779,21 @@ Event: System: On load complete
 
 ## 24. Coming from an Earlier Version
 
-Your projects keep working. Some actions, conditions and expressions were replaced by simpler ones. The old ones no longer appear in the list, but events that use them run as before.
+### The new name
+
+This addon was called UIForge before version 1.4. Install the new version over the old one: it replaces it, and nothing in your project changes. The object keeps the name it already has, so your events and expressions still say `UIForge`:
+
+```
+In an older project:
+  Action: UIForge: Open menu -> "Pause"
+  // the same object, and the same as MenuNavigator: Open menu
+```
+
+You can rename the object to `MenuNavigator` in the Project Bar. Construct updates your events by itself. Script files are not updated, so change `runtime.objects.UIForge` there yourself.
+
+### Replaced actions, conditions and expressions
+
+Some actions, conditions and expressions were replaced by simpler ones. The old ones no longer appear in the list, but events that use them run as before.
 
 | Before | Now |
 |---|---|
@@ -1736,8 +1808,8 @@ Your projects keep working. Some actions, conditions and expressions were replac
 
 ```
 Before:
-  Action: UIForge: Push group -> "Pause"
+  Action: MenuNavigator: Push group -> "Pause"
 
 Now:
-  Action: UIForge: Open menu -> "Pause"
+  Action: MenuNavigator: Open menu -> "Pause"
 ```

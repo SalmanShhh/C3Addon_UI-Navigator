@@ -38,7 +38,7 @@ const GAMEPAD_BUTTON_INDEX = {
 };
 
 // The UIDirector addon's stable plugin/addon id (its config.caw.js `id`). Object NAMES
-// can be renamed freely in the editor, but the addon id never changes — so UIForge
+// can be renamed freely in the editor, but the addon id never changes — so Menu Navigator
 // resolves UIDirector (and the Gamepad object, by its plugin id) this way.
 const UIDIRECTOR_ADDON_ID = "salmanshh_uidirector";
 const GAMEPAD_PLUGIN_ID = "gamepad";
@@ -169,7 +169,7 @@ export default function (parentClass) {
       this._pointerEventNames = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
       this._listenToRuntimePointers(true);
 
-      // Cross-addon hub: UIForge owns the "router" slot (see uiHub.js).
+      // Cross-addon hub: Menu Navigator owns the "router" slot (see uiHub.js).
       this._hub = getUIHub();
       this._routerApi = this._createRouterApi();
       this._hub["setSlot"]("router", this._routerApi);
@@ -198,7 +198,7 @@ export default function (parentClass) {
         }),
       ];
 
-      // UIForge is global, so without this a menu opened by events would stay open after its
+      // Menu Navigator is global, so without this a menu opened by events would stay open after its
       // layout ends. A menu closes when none of its objects survive into the next layout;
       // menus with global objects stay open, and so do names that never had any objects.
       this._menusWithObjects = new Set();
@@ -213,8 +213,8 @@ export default function (parentClass) {
         }
       };
       this._onAfterLoad = () => {
-        // Still set only when the savegame has no UIForge data, because it was made before
-        // the game used UIForge. No menu was open then, so close them all.
+        // Still set only when the savegame has no Menu Navigator data, because it was made before
+        // the game used Menu Navigator. No menu was open then, so close them all.
         if (this._closeMenusAfterLoad) {
           this._closeMenusAfterLoad = false;
           for (const name of this._focusStack.slice(this._directorGroupCount)) {
@@ -288,7 +288,7 @@ export default function (parentClass) {
       this._leaveRemovedFocus();
 
       // Screen-following mirrors UIDirector's stack and is independent of input
-      // routing, so it keeps running even while UIForge is disabled. A UIDirector that
+      // routing, so it keeps running even while Menu Navigator is disabled. A UIDirector that
       // publishes on the hub is followed from its snapshots; older versions are polled.
       if (this._followUIDirector) {
         if (this._getDirectorApi()) {
@@ -301,7 +301,7 @@ export default function (parentClass) {
         this._pendingReadyLayers.clear();
       }
 
-      // When disabled, UIForge stops routing input entirely.
+      // When disabled, Menu Navigator stops routing input entirely.
       if (!this._enabled) {
         this._pendingMouseActivity = false;
         this._pendingTouchActivity = false;
@@ -707,7 +707,7 @@ export default function (parentClass) {
     }
 
     // Moves every active Virtual Cursor onto the focused element after a D-pad/Tab move,
-    // so the cursor's hover and UIForge's focus highlight the same button.
+    // so the cursor's hover and Menu Navigator's focus highlight the same button.
     _snapCursorsToFocus() {
       if (this._focusedUID < 0 || !this._isCursorActive()) {
         return;
@@ -1439,7 +1439,7 @@ export default function (parentClass) {
       };
 
       // While a Virtual Cursor is switched on, the stick and the confirm button belong to
-      // it: UIForge still notes gamepad mode but leaves movement and clicks to the cursor.
+      // it: Menu Navigator still notes gamepad mode but leaves movement and clicks to the cursor.
       const cursorActive = this._isCursorActive();
 
       if (justPressed(this._confirmButton)) {
@@ -1478,7 +1478,7 @@ export default function (parentClass) {
       this._axisY = axisY;
 
       if (axisDirection && cursorActive) {
-        // The cursor is moving: its hover is the highlight now, not UIForge's focus.
+        // The cursor is moving: its hover is the highlight now, not Menu Navigator's focus.
         this._setInputMode("gamepad");
         this._setNavVisible(false);
       } else if (axisDirection) {
@@ -1713,7 +1713,7 @@ export default function (parentClass) {
       if (!this._debugMode) {
         return;
       }
-      console.log(`[UIForge] ${topic}: ${value}`);
+      console.log(`[Menu Navigator] ${topic}: ${value}`);
     }
 
     // opts.fromLayer marks a group name that is just the element's own layer name (sent
@@ -1988,7 +1988,7 @@ export default function (parentClass) {
     }
 
     // Manual input feed. Used when the matching auto-poll is off so event sheets
-    // (or other plugins) can drive UIForge. source: 0 Gamepad button, 1 Analog,
+    // (or other plugins) can drive Menu Navigator. source: 0 Gamepad button, 1 Analog,
     // 2 Touch. name/value are interpreted per source.
     _notifyInput(source, name, value) {
       const src = this._combo(source, ["gamepad_button", "analog", "touch"]);
@@ -2236,7 +2236,7 @@ export default function (parentClass) {
       // Keep debugger fields compact and stable for quick inspection in preview.
       return [
         {
-          title: `$${this.type.name} - UIForge`,
+          title: `$${this.objectType.name} - Menu Navigator`,
           properties: [
             { name: "$inputMode", value: this._inputMode },
             { name: "$focusedUID", value: this._focusedUID },

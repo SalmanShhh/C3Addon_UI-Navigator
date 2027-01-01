@@ -4,7 +4,7 @@ export const config = {
   listName: "Register element (deprecated)",
   displayText: "Register {0} in group {1}, order {2}",
   description:
-    "Register an object UID as focusable. Only needed for objects without a UIForge-aware behavior. Blank group uses the object's layer name.",
+    "Register an object UID as focusable. Only needed for objects without a Menu Navigator-aware behavior. Blank group uses the object's layer name.",
   params: [
     {
       id: "uid",

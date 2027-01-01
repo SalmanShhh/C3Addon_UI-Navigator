@@ -4,7 +4,7 @@
   "text": {
     "plugins": {
       "salmanshh_uiforge": {
-        "name": "UIForge",
+        "name": "Menu Navigator",
         "description": "Lets players use your menus with a gamepad, keyboard, mouse or touch. Works by itself with UIDirector, ButtonKit and Virtual Cursor.",
         "help-url": "https://www.construct.net",
         "aceCategories": {
@@ -68,7 +68,7 @@
           },
           "debugMode": {
             "name": "Debug mode",
-            "desc": "Write what UIForge does to the browser console."
+            "desc": "Write what Menu Navigator does to the browser console."
           },
           "enabled": {
             "name": "Enabled",
@@ -177,7 +177,7 @@
           "Register": {
             "list-name": "Register element (deprecated)",
             "display-text": "Register {0} in group {1}, order {2}",
-            "description": "Register an object UID as focusable. Only needed for objects without a UIForge-aware behavior. Blank group uses the object's layer name.",
+            "description": "Register an object UID as focusable. Only needed for objects without a Menu Navigator-aware behavior. Blank group uses the object's layer name.",
             "params": {
               "uid": {
                 "name": "UID",
@@ -361,7 +361,7 @@
           "SetEnabled": {
             "list-name": "Set enabled",
             "display-text": "Set enabled: {0}",
-            "description": "Turn all of UIForge's input on or off, for example during a cutscene.",
+            "description": "Turn all of Menu Navigator's input on or off, for example during a cutscene.",
             "params": {
               "enabled": {
                 "name": "Enabled",
@@ -520,7 +520,7 @@
           "OnObjectChosen": {
             "list-name": "On chosen",
             "display-text": "On {0} chosen",
-            "description": "Triggered when the player confirms the focused object with a gamepad or the keyboard (A, Enter or Space). Pick the instance with its Pick by unique ID condition and UIForge.FocusedUID. For ButtonKit buttons, use ButtonKit's On clicked instead: it also covers mouse and touch.",
+            "description": "Triggered when the player confirms the focused object with a gamepad or the keyboard (A, Enter or Space). Pick the instance with its Pick by unique ID condition and MenuNavigator.FocusedUID. For ButtonKit buttons, use ButtonKit's On clicked instead: it also covers mouse and touch.",
             "params": {
               "object": {
                 "name": "Object",
@@ -565,7 +565,7 @@
           "IsEnabled": {
             "list-name": "Is enabled",
             "display-text": "Is enabled",
-            "description": "True if UIForge is reading input.",
+            "description": "True if Menu Navigator is reading input.",
             "params": {}
           },
           "IsInputMode": {
